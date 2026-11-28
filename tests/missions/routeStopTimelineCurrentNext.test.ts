@@ -10,12 +10,12 @@ function stop(
   return {
     id,
     locationSlug,
-    locationName: locationSlug,
     routeAction: "delivery",
     isCompleted,
-    cargo: [],
+    cargoDeliveries: [],
+    shipStorageLocation: "front",
     distanceToNext: null,
-  } as HaulingChecklistRow;
+  };
 }
 
 describe("buildRouteStopTimeline current vs next", () => {
