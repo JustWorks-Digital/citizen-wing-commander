@@ -69,7 +69,7 @@ export function SessionCargoLayoutModal({
   const { isFullscreen, setIsFullscreen, toggleFullscreen } =
     useSessionCargoBayLayoutFullscreen(sessionId);
   const [stopScope, setStopScope] = useState<CargoBayStopScope>("all");
-  const [bayLayout, setBayLayout] = useState<CargoBayLayoutMode>("current");
+  const [bayLayout, setBayLayout] = useState<CargoBayLayoutMode>("aboard");
   const [isResizing, setIsResizing] = useState(false);
   const layoutResizeRef = useRef<CargoBayLayoutResizeApi | null>(null);
   const dragRef = useRef<{

@@ -16,6 +16,7 @@ import {
 } from "@/lib/missions/stopDeliveryBoxes";
 import { useRightClickPan } from "@/hooks/useRightClickPan";
 import { EditableZoomPercent } from "@/components/ui/EditableZoomPercent";
+import { LayersIcon } from "@/components/ui/LayersIcon";
 import { SCU_TITLE } from "@/lib/ui/abbrevTitles";
 
 export type StopDeliveryStacksViewProps = {
@@ -536,15 +537,17 @@ export function StopDeliveryStacksView({
             <button
               type="button"
               aria-pressed={peelStack}
+              aria-label={peelStack ? "Disable peel" : "Enable peel"}
+              title="Peel"
               onClick={() => setPeelStack((value) => !value)}
               className={[
-                "rounded-rsi border px-2 py-0.5 font-mono text-[0.5rem] uppercase tracking-[0.12em] transition-colors",
+                "inline-flex items-center justify-center rounded-rsi border px-1.5 py-0.5 transition-colors",
                 peelStack
                   ? "border-rsi-accent/50 bg-rsi-accent-muted/40 text-rsi-accent"
                   : "border-rsi-border bg-rsi-bg-deep/70 text-rsi-text-secondary hover:border-rsi-border-strong hover:text-rsi-text",
               ].join(" ")}
             >
-              Peel
+              <LayersIcon />
             </button>
           ) : null}
           {legendDots.showEstimated || legendDots.showOverridden ? (

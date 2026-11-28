@@ -201,7 +201,7 @@ export const InventoryWithOverflow: Story = {
   ),
 };
 
-/** Cargo bays modal: On grid is placed bay SCU; overflow only when capacity &gt; 0. */
+/** Cargo bays modal: Main cap stacks above Overflow cap; Contracts total stands alone. */
 export const InventoryWithOnGrid: Story = {
   render: () => (
     <SessionInventoryStat

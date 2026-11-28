@@ -14,6 +14,7 @@ import {
 import { createPortal } from "react-dom";
 import { CargoGridSketch } from "@/components/ships/CargoGridSketch";
 import { cargoBaySidePanelClassName } from "@/components/ships/cargoBaySidePanel";
+import { LayersIcon } from "@/components/ui/LayersIcon";
 import {
   ManualBayBoxTray,
   ManualBayPlacedBoxDragGhost,
@@ -94,7 +95,7 @@ export type CargoBayStopScope = "all" | "stop";
  * Which packing layout to show.
  * `planned` = trip packing plan (read-only); `current` = live aboard (Manual).
  */
-export type CargoBayLayoutMode = "planned" | "current";
+export type CargoBayLayoutMode = "planned" | "aboard";
 
 /** Imperative height API for the cargo-bays modal corner resize. */
 export type CargoBayLayoutResizeApi = {
@@ -155,7 +156,7 @@ export const CargoBayLayout = memo(function CargoBayLayout({
   focusedStopId = null,
   stopScope = "all",
   onStopScopeChange,
-  bayLayout = "current",
+  bayLayout = "aboard",
   onBayLayoutChange,
   sessionId = null,
   headerAside = null,
@@ -198,7 +199,7 @@ export const CargoBayLayout = memo(function CargoBayLayout({
   } = useSessionCargoBayChrome(sessionId);
   const [peelStack, setPeelStack] = useState(false);
   /**
-   * Hover/focus tip for All/stop and Planned/Current tabs.
+   * Hover/focus tip for All/stop and Planned/Aboard tabs.
    * Fixed coords — parent uses translate + modal overflow, so in-tab absolute
    * tips are clipped / covered; native `title` also fails there.
    */
@@ -221,7 +222,7 @@ export const CargoBayLayout = memo(function CargoBayLayout({
   const [manualLiveBoxes, setManualLiveBoxes] = useState<PlacedCargoBox[] | null>(
     null,
   );
-  /** Live ship bay after Manual moves on Current/Stop — independent of Planned. */
+  /** Live ship bay after Manual moves on Aboard/Stop — independent of Planned. */
   const [currentLiveBoxes, setCurrentLiveBoxes] = useState<PlacedCargoBox[] | null>(
     null,
   );
@@ -487,7 +488,7 @@ export const CargoBayLayout = memo(function CargoBayLayout({
 
   /**
    * Planned packing plan (All-contracts). Packing / Manual templates write here.
-   * Current/Stop never mutate these boxes.
+   * Aboard/Stop never mutate these boxes.
    */
   const plannedBoxes = useMemo(() => {
     if (!basePlan) return [];
@@ -528,7 +529,7 @@ export const CargoBayLayout = memo(function CargoBayLayout({
   );
 
   /**
-   * Live ship bay: Current Manual layout if set, else Planned filtered to
+   * Live ship bay: Aboard Manual layout if set, else Planned filtered to
    * cargo still aboard after completed stops.
    */
   const currentBoxes = useMemo(() => {
@@ -537,10 +538,10 @@ export const CargoBayLayout = memo(function CargoBayLayout({
     return cargoBay.filterBoxesRemainingAboard(source, rows);
   }, [currentLiveBoxes, hasCompletedCargoStop, plannedBoxes, rows]);
 
-  /** Planned is read-only; Manual grid edits only on Current. */
-  const canManualEditGrid = isManual && bayLayout === "current";
+  /** Planned is read-only; Manual grid edits only on Aboard. */
+  const canManualEditGrid = isManual && bayLayout === "aboard";
 
-  /** Layout base: Planned plan vs live Current aboard. */
+  /** Layout base: Planned plan vs live Aboard bay. */
   const layoutBoxes = bayLayout === "planned" ? plannedBoxes : currentBoxes;
 
   /**
@@ -550,13 +551,13 @@ export const CargoBayLayout = memo(function CargoBayLayout({
     if (stopScope === "stop" && stopId) {
       return cargoBay.filterBoxesAboardAtStop(stopId, layoutBoxes, rows, {
         includeAboardCargo: true,
-        respectCompletion: bayLayout === "current",
+        respectCompletion: bayLayout === "aboard",
       });
     }
     return layoutBoxes;
   }, [bayLayout, layoutBoxes, rows, stopId, stopScope]);
 
-  /** Boxes Manual drag/tray mutate on Current. */
+  /** Boxes Manual drag/tray mutate on Aboard. */
   const editBoxes = canManualEditGrid ? currentBoxes : plannedBoxes;
 
   const contractsTotalScu = useMemo(
@@ -625,7 +626,7 @@ export const CargoBayLayout = memo(function CargoBayLayout({
   );
   /** 2D/Split/3D + Peel/Legend only when the graph is up. */
   const showViewTabs = showGrid;
-  /** Planned/Current + scope stay visible even on an empty Current bay. */
+  /** Planned/Aboard + scope stay visible even on an empty Aboard bay. */
   const showBayToolbar = Boolean(sketch);
 
   useEffect(() => {
@@ -791,8 +792,8 @@ export const CargoBayLayout = memo(function CargoBayLayout({
     (boxes: PlacedCargoBox[]) => {
       setCurrentLiveBoxes(boxes);
       const template: ManualBayLayoutTemplate = {
-        id: "current",
-        name: "Current",
+        id: "aboard",
+        name: "Aboard",
         stopId: CURRENT_ABOARD_PACK_STOP_ID,
         poses: posesFromBoxes(boxes),
         boxes: storedBoxesFromPlaced(boxes),
@@ -802,7 +803,7 @@ export const CargoBayLayout = memo(function CargoBayLayout({
         byStop: {
           ...manualSession.byStop,
           [CURRENT_ABOARD_PACK_STOP_ID]: {
-            activeTemplateId: "current",
+            activeTemplateId: "aboard",
             templates: [template],
           },
         },
@@ -844,7 +845,7 @@ export const CargoBayLayout = memo(function CargoBayLayout({
       setManualSeedPicker(false);
       setManualSeedPreview(null);
       setRenamingTemplateId(null);
-      // New Planned pack — Current re-derives until the player rearranges again.
+      // New Planned pack — Aboard re-derives until the player rearranges again.
       clearCurrentLayout();
     },
     [clearCurrentLayout, setLastAutoPackMode, setSortingMode],
@@ -1197,7 +1198,7 @@ export const CargoBayLayout = memo(function CargoBayLayout({
 
   const clearBayToTray = useCallback(() => {
     if (!canManualEditGrid) return;
-    // Stop tab clears only visible crates; Current clears the live bay.
+    // Stop tab clears only visible crates; Aboard clears the live bay.
     if (stopScope === "stop") {
       const visibleIds = new Set(displayBoxes.map((box) => box.id));
       persistManualBoxes(editBoxes.filter((box) => !visibleIds.has(box.id)));
@@ -1379,7 +1380,7 @@ export const CargoBayLayout = memo(function CargoBayLayout({
     </div>
   );
 
-  /** Planned/Current — beside the Packing toggle under the ship name. */
+  /** Planned/Aboard — beside the Packing toggle under the ship name. */
   const bayLayoutTabList =
     onBayLayoutChange ? (
       <div
@@ -1396,10 +1397,10 @@ export const CargoBayLayout = memo(function CargoBayLayout({
               title: "Read-only packing plan for this trip",
             },
             {
-              id: "current" as const,
-              label: "Current",
-              ariaLabel: "Cargo currently aboard the ship",
-              title: "Live bay — rearranges stay here",
+              id: "aboard" as const,
+              label: "Aboard",
+              ariaLabel: "Cargo aboard the ship",
+              title: "Live bay aboard — rearranges stay here",
             },
           ] as const
         ).map((option) => {
@@ -1547,15 +1548,16 @@ export const CargoBayLayout = memo(function CargoBayLayout({
       type="button"
       aria-pressed={peelStack}
       aria-label={peelStack ? "Disable peel" : "Enable peel"}
+      title="Peel"
       onClick={() => setPeelStack((value) => !value)}
       className={[
-        "shrink-0 rounded-rsi border px-1.5 py-0.5 font-mono text-[0.5rem] uppercase tracking-[0.12em] shadow-rsi-panel transition-colors",
+        "inline-flex shrink-0 items-center justify-center rounded-rsi border px-1.5 py-0.5 shadow-rsi-panel transition-colors",
         peelStack
           ? "border-rsi-accent/50 bg-rsi-accent-muted/40 text-rsi-accent"
           : "border-rsi-border bg-rsi-bg-deep/95 text-rsi-text-secondary hover:border-rsi-border-strong hover:text-rsi-text",
       ].join(" ")}
     >
-      Peel
+      <LayersIcon />
     </button>
   ) : null;
 
@@ -1665,7 +1667,7 @@ export const CargoBayLayout = memo(function CargoBayLayout({
         >
           {showBayToolbar ? (
             <>
-              {/* Packing + Planned/Current just above the packing / graph top. */}
+              {/* Packing + Planned/Aboard just above the packing / graph top. */}
               <div className="pointer-events-auto absolute top-0 left-0 z-50 flex -translate-y-[calc(100%+0.25rem)] items-center gap-1">
                 {packingToggleButton}
                 {bayLayoutTabList}
@@ -2156,15 +2158,28 @@ export const CargoBayLayout = memo(function CargoBayLayout({
                     type="button"
                     aria-pressed={!legendHidden}
                     aria-label={legendHidden ? "Show legend" : "Hide legend"}
+                    title="Legend"
                     onClick={() => setLegendHidden(!legendHidden)}
                     className={[
-                      "rounded-rsi border px-1.5 py-0.5 font-mono text-[0.5rem] uppercase tracking-[0.12em] shadow-rsi-panel transition-colors",
+                      "inline-flex shrink-0 items-center justify-center rounded-rsi border px-1.5 py-0.5 shadow-rsi-panel transition-colors",
                       !legendHidden
                         ? "border-rsi-accent/50 bg-rsi-accent-muted/40 text-rsi-accent"
                         : "border-rsi-border bg-rsi-bg-deep/95 text-rsi-text-secondary hover:border-rsi-border-strong hover:text-rsi-text",
                     ].join(" ")}
                   >
-                    Legend
+                    <svg
+                      aria-hidden
+                      viewBox="0 0 24 24"
+                      className="size-2.5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
                   </button>
                 </div>
               ) : null}

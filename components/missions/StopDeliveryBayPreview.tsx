@@ -17,6 +17,7 @@ import {
   stopCargoRole,
   type StopCargoStacksPlan,
 } from "@/lib/missions/stopDeliveryBoxes";
+import { LayersIcon } from "@/components/ui/LayersIcon";
 import { Spinner } from "@/components/ui/Spinner";
 import { StopDeliveryStacksView } from "./StopDeliveryStacksView";
 
@@ -130,15 +131,17 @@ function PadPeelButton({
     <button
       type="button"
       aria-pressed={pressed}
+      aria-label={pressed ? "Disable peel" : "Enable peel"}
+      title="Peel"
       onClick={() => onPressedChange(!pressed)}
       className={[
-        "rounded-rsi border px-2 py-0.5 font-mono text-[0.5rem] uppercase tracking-[0.12em] transition-colors",
+        "inline-flex items-center justify-center rounded-rsi border px-1.5 py-0.5 transition-colors",
         pressed
           ? "border-rsi-accent/50 bg-rsi-accent-muted/40 text-rsi-accent"
           : "border-rsi-border bg-rsi-bg-deep/70 text-rsi-text-muted hover:border-rsi-border-strong hover:text-rsi-text",
       ].join(" ")}
     >
-      Peel
+      <LayersIcon />
     </button>
   );
 }

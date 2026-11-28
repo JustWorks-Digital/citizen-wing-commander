@@ -696,7 +696,7 @@ export type SessionInventoryStatProps = {
   missionsTotalScu: number;
   /**
    * SCU actually placed on the Aboard-tab bay grid (packing / Manual).
-   * Shown under Contracts total as placed / ship capacity. Omit to hide.
+   * Stacked above Overflow cap as placed / main capacity. Omit to hide.
    */
   gridPlacedScu?: number | null;
   /** Per-mission SCU rows — optional beside Contracts total when showContractBreakdown. */
@@ -714,7 +714,7 @@ export type SessionInventoryStatProps = {
   /**
    * Unstable overflow SCU in use (past snapped ship capacity), when the ship
    * has overflow grids. Separate from capacity; capacity + overflow = total bay.
-   * Overflow cell is hidden when `overflowCapacity` is 0.
+   * Overflow cap cell is hidden when `overflowCapacity` is 0.
    */
   overflowScu?: number;
   /** Geometric overflow reserve capacity (0 when the ship has none). */
@@ -1011,10 +1011,10 @@ export function SessionInventoryStat({
   const isGridOverCapacity =
     showGridPlaced && totalCapacity > 0 && gridPlacedScu > totalCapacity;
   const contractsAria = showGridPlaced
-    ? `Contracts total ${missionsTotalScu} SCU, on grid ${gridPlacedScu} of ${capacityLabel} SCU`
+    ? `Contracts total ${missionsTotalScu} SCU, main capacity ${gridPlacedScu} of ${capacityLabel} SCU`
     : `Contracts total ${missionsTotalScu} SCU`;
   const inventoryAria = showOverflow
-    ? `Inventory peak ${peakScu} SCU, ${availableLabel} SCU unallocated, overflow ${overflowScu} of ${overflowCapacity}`
+    ? `Inventory peak ${peakScu} SCU, ${availableLabel} SCU unallocated, overflow capacity ${overflowScu} of ${overflowCapacity} SCU`
     : `Inventory peak ${peakScu} SCU, ${availableLabel} SCU unallocated`;
 
   return (
@@ -1054,32 +1054,6 @@ export function SessionInventoryStat({
               SCU
             </span>
           </p>
-          {showGridPlaced ? (
-            <>
-              <div
-                aria-hidden
-                className="my-1 w-full border-t border-rsi-border"
-              />
-              <p className="font-mono text-[0.5rem] uppercase leading-none tracking-[0.12em] text-rsi-text-muted">
-                On grid
-              </p>
-              <p className="font-mono text-xs leading-none tabular-nums tracking-wide text-rsi-text">
-                <Fraction
-                  current={gridPlacedScu}
-                  total={capacityLabel}
-                  currentClassName={
-                    isGridOverCapacity ? "text-rsi-warn" : undefined
-                  }
-                />
-                <span
-                  className="ml-1.5 text-[0.5rem] uppercase tracking-[0.12em] text-rsi-text-muted"
-                  title={SCU_TITLE}
-                >
-                  SCU
-                </span>
-              </p>
-            </>
-          ) : null}
         </div>
       </div>
       <div
@@ -1087,7 +1061,6 @@ export function SessionInventoryStat({
         role="group"
         aria-label={inventoryAria}
       >
-        {/* Peak + unallocated stacked (same column as Contracts total / On grid). */}
         <div className="flex min-w-[6.5rem] w-fit flex-col items-end justify-center gap-0.5 px-3 py-1.5 text-right">
           <p className="font-mono text-[0.5rem] uppercase leading-none tracking-[0.12em] text-rsi-text-muted">
             Peak
@@ -1136,20 +1109,64 @@ export function SessionInventoryStat({
             </span>
           </p>
         </div>
-        {showOverflow ? (
+        {showGridPlaced || showOverflow ? (
           <div className="flex min-w-[5.5rem] w-fit flex-col items-end justify-center gap-0.5 px-3 py-1.5 text-right">
-            <p className="font-mono text-[0.5rem] uppercase leading-none tracking-[0.12em] text-rsi-text-muted">
-              Overflow
-            </p>
-            <p className="font-mono text-xs leading-none tabular-nums tracking-wide text-rsi-text">
-              <Fraction
-                current={overflowScu}
-                total={overflowCapacity}
-                currentClassName={
-                  overflowScu > 0 ? "text-rsi-warn" : undefined
-                }
+            {showGridPlaced ? (
+              <>
+                <p
+                  className="font-mono text-[0.5rem] uppercase leading-none tracking-[0.12em] text-rsi-text-muted"
+                  title="Main capacity"
+                >
+                  Main cap
+                </p>
+                <p className="font-mono text-xs leading-none tabular-nums tracking-wide text-rsi-text">
+                  <Fraction
+                    current={gridPlacedScu}
+                    total={capacityLabel}
+                    currentClassName={
+                      isGridOverCapacity ? "text-rsi-warn" : undefined
+                    }
+                  />
+                  <span
+                    className="ml-1.5 text-[0.5rem] uppercase tracking-[0.12em] text-rsi-text-muted"
+                    title={SCU_TITLE}
+                  >
+                    SCU
+                  </span>
+                </p>
+              </>
+            ) : null}
+            {showGridPlaced && showOverflow ? (
+              <div
+                aria-hidden
+                className="my-1 w-full border-t border-rsi-border"
               />
-            </p>
+            ) : null}
+            {showOverflow ? (
+              <>
+                <p
+                  className="font-mono text-[0.5rem] uppercase leading-none tracking-[0.12em] text-rsi-text-muted"
+                  title="Overflow capacity"
+                >
+                  Overflow cap
+                </p>
+                <p className="font-mono text-xs leading-none tabular-nums tracking-wide text-rsi-text">
+                  <Fraction
+                    current={overflowScu}
+                    total={overflowCapacity}
+                    currentClassName={
+                      overflowScu > 0 ? "text-rsi-warn" : undefined
+                    }
+                  />
+                  <span
+                    className="ml-1.5 text-[0.5rem] uppercase tracking-[0.12em] text-rsi-text-muted"
+                    title={SCU_TITLE}
+                  >
+                    SCU
+                  </span>
+                </p>
+              </>
+            ) : null}
           </div>
         ) : null}
       </div>
