@@ -9,7 +9,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "App chrome with Citizen Commander wordmark logo (`/brand/site-logo.png`) and parallelogram primary nav buttons — no separate title text.",
+          "App chrome with Citizen Commander sci-fi emblem (`/brand/site-logo.png`) and parallelogram primary nav buttons — no separate title text.",
       },
     },
   },

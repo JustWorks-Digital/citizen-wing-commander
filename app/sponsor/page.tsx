@@ -27,8 +27,8 @@ export default function SponsorPage() {
           <img
             src="/brand/site-logo.png"
             alt="Citizen Commander"
-            width={480}
-            height={320}
+            width={1024}
+            height={1024}
             className="h-auto w-full max-w-[22rem] object-contain"
           />
           <p className="border-l-2 border-rsi-accent pl-3.5 font-mono text-[clamp(0.95rem,1.5vw,1.2rem)] font-medium uppercase tracking-[0.22em] text-rsi-text motion-safe:animate-[sponsor-rise_1s_0.12s_cubic-bezier(0.22,1,0.36,1)_both]">

@@ -48,11 +48,11 @@ export function AppShell({ children, activeNav }: AppShellProps) {
             <Image
               src={SITE_LOGO_SRC}
               alt="Citizen Commander"
-              width={788}
-              height={636}
+              width={1024}
+              height={1024}
               priority
               unoptimized
-              className="h-[4.5rem] w-auto max-w-[min(100%,11rem)] object-contain object-left sm:h-24 sm:max-w-[14rem]"
+              className="h-16 w-auto max-w-[min(100%,10rem)] object-contain object-left sm:h-20 sm:max-w-[12rem]"
             />
           </Link>
           <nav
