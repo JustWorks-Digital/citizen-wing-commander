@@ -110,16 +110,15 @@ const preferFlatLayers: CargoPlacementRule = {
 };
 
 /**
- * Prefer stable flat platforms when stacking.
- * - Deck is best.
- * - Equal/larger support cells are ideal.
- * - 8 may sit on 4s; 8 or 4 may sit on a composed flat of 2s.
- * - Large crates should not rest only on 1 SCU cells.
+ * Prefer stable flat platforms when stacking (soft score only).
+ * Hard physics: every XY cell under the footprint must be solid — composed
+ * smaller crates that match the top footprint are allowed (e.g. four 1s → 4/8).
+ * Soft preference still ranks equal/larger support above composed 1s.
  */
 const preferFlatStableSupport: CargoPlacementRule = {
   id: "prefer-flat-stable-support",
   summary:
-    "Prefer flat, stable support: 8-on-4 and composed 2s OK; avoid large crates on 1 SCU alone.",
+    "Prefer flat footprint support: composed smaller crates OK when they cover the top XY; soft-prefer equal/larger support cells.",
   scoreSlot(ctx, origin) {
     if (origin.z === 0) return 3;
     const { footprint, boxScu, occupiedSizes } = ctx;
@@ -141,7 +140,8 @@ const preferFlatStableSupport: CargoPlacementRule = {
     if (min >= boxScu) return 2;
     if (boxScu === 8 && min >= 4) return 2;
     if ((boxScu === 8 || boxScu === 4) && min >= 2) return 1;
-    if (boxScu >= 4 && min <= 1) return 0;
+    // Full composed platform of 1s is valid physics; soft-rank below larger support.
+    if (boxScu >= 4 && min <= 1) return 0.5;
     return 0;
   },
 };

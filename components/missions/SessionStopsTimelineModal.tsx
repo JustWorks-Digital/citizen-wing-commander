@@ -325,12 +325,15 @@ export function SessionStopsTimelineModal({
                     ) : null}
                     <div
                       className={[
-                        "relative shrink-0 overflow-hidden rounded-full border border-rsi-border/80 bg-rsi-bg-deep/60",
+                        "relative shrink-0 overflow-hidden rounded-full bg-rsi-bg-deep/60",
                         thumbClass,
                         node.isCompleted ? "opacity-70" : "",
-                        node.isNext
-                          ? "ring-1 ring-rsi-accent/55"
-                          : "",
+                        // Accent outline on current only (thinner than the progress strip).
+                        node.isCurrent
+                          ? "border-2 border-rsi-accent"
+                          : node.isCompleted
+                            ? "border-2 border-rsi-success"
+                            : "border-2 border-rsi-border/80",
                       ].join(" ")}
                     >
                       {imageSrc ? (
@@ -355,7 +358,7 @@ export function SessionStopsTimelineModal({
                             isDense ? "text-xs" : "text-sm",
                             node.isCompleted
                               ? "text-rsi-text-muted line-through"
-                              : node.isNext
+                              : node.isCurrent || node.isNext
                                 ? "text-rsi-text"
                                 : "text-rsi-text-secondary",
                           ].join(" ")}
@@ -363,8 +366,12 @@ export function SessionStopsTimelineModal({
                         >
                           {node.locationName}
                         </p>
-                        {node.isNext && !node.isCompleted ? (
+                        {node.isCurrent && !node.isCompleted ? (
                           <span className="shrink-0 font-mono text-[0.45rem] uppercase tracking-[0.12em] text-rsi-accent">
+                            Current
+                          </span>
+                        ) : node.isNext && !node.isCompleted ? (
+                          <span className="shrink-0 font-mono text-[0.45rem] uppercase tracking-[0.12em] text-rsi-text-muted">
                             Next
                           </span>
                         ) : null}

@@ -82,7 +82,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Manual Cargo panel: drag a mission header (grip) to pack all remaining types together; mission Reset pulls that mission’s cargo off the bay. Cargo-type Fill chips sit two per row; chevron expands size chips (full width) with per-type Reset. R rotates; Esc cancels.",
+          "Manual Cargo panel: drag a mission header (grip) to pack all remaining types together; ⋯ menu has Source + Box breakdown; mission Reset pulls that mission’s cargo off the bay. Cargo-type Fill chips sit two per row; chevron expands size chips (full width) with per-type Reset. R rotates; Esc cancels.",
       },
     },
   },
@@ -94,6 +94,58 @@ type Story = StoryObj<typeof meta>;
 export const TwoMissions: Story = {
   args: {
     groups,
+    missions: [
+      {
+        id: "mission-a",
+        title: "Senior Medium Cargo Haul A",
+        contractor: "Covalex",
+        rewardAuec: 0,
+        from: [],
+        to: [],
+        cargo: [],
+        isCompleted: false,
+        screenshots: ["demo/stims.png"],
+        mobiglas: {
+          tab: "Accepted",
+          category: "Hauling - Planetary",
+          title: "Senior Medium Cargo Haul A",
+          contractor: "Covalex",
+          rewardAuec: 0,
+          rewardDisplay: "0 aUEC",
+          timeRemaining: null,
+          deadline: null,
+          details: "",
+          objectives: [],
+        },
+      },
+      {
+        id: "mission-b",
+        title: "Senior Medium Cargo Haul B",
+        contractor: "Covalex",
+        rewardAuec: 0,
+        from: [],
+        to: [],
+        cargo: [],
+        isCompleted: false,
+        screenshots: [],
+        mobiglas: {
+          tab: "Accepted",
+          category: "Hauling - Planetary",
+          title: "Senior Medium Cargo Haul B",
+          contractor: "Covalex",
+          rewardAuec: 0,
+          rewardDisplay: "0 aUEC",
+          timeRemaining: null,
+          deadline: null,
+          details: "",
+          objectives: [],
+        },
+      },
+    ],
+    sessionId: "story-session",
+    onEditMissionBoxes: (missionId: string) => {
+      console.info("edit box types", missionId);
+    },
     onClearBay: () => undefined,
     onResetCommodity: () => undefined,
     onResetMission: () => undefined,

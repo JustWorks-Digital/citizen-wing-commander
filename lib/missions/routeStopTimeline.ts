@@ -17,7 +17,9 @@ export type RouteTimelineNode = {
   /** 1-based stop number; null for start. */
   stopNumber: number | null;
   isCompleted: boolean;
-  /** First incomplete stop on the route. */
+  /** Active stop (first incomplete — where the player is working). */
+  isCurrent: boolean;
+  /** Stop after current (upcoming hop destination). */
   isNext: boolean;
   /** Distance from this node to the next node (null on final cargo; quantum keeps hop). */
   distanceToNext: DistanceToNext | null;
@@ -81,7 +83,15 @@ export function buildRouteStopTimeline(input: {
   const startLegCompleted = Boolean(
     input.isStartCompleted || anyStopCompleted,
   );
-  const nextIncompleteIndex = rows.findIndex((row) => !row.isCompleted);
+  const currentStopIndex = rows.findIndex((row) => !row.isCompleted);
+  const nextStopIndex =
+    currentStopIndex >= 0
+      ? rows.findIndex(
+          (row, index) => index > currentStopIndex && !row.isCompleted,
+        )
+      : -1;
+  /** Start node is the working point until its leg is done. */
+  const routeHasPendingStart = includeStart && !startLegCompleted;
 
   const nodes: RouteTimelineNode[] = [];
 
@@ -95,7 +105,9 @@ export function buildRouteStopTimeline(input: {
       routeAction: null,
       stopNumber: null,
       isCompleted: startLegCompleted,
-      isNext: !startLegCompleted && nextIncompleteIndex === 0,
+      isCurrent: routeHasPendingStart,
+      // While still at start, the first cargo stop is "Next".
+      isNext: false,
       distanceToNext: first
         ? resolveLegDistance(startSlug, first.locationSlug, null)
         : null,
@@ -105,6 +117,10 @@ export function buildRouteStopTimeline(input: {
   for (let i = 0; i < rows.length; i += 1) {
     const row = rows[i]!;
     const next = rows[i + 1];
+    const isCurrent = !routeHasPendingStart && i === currentStopIndex;
+    const isNext = routeHasPendingStart
+      ? i === currentStopIndex
+      : i === nextStopIndex;
     nodes.push({
       id: row.id,
       kind: "stop",
@@ -113,7 +129,8 @@ export function buildRouteStopTimeline(input: {
       routeAction: row.routeAction,
       stopNumber: i + 1,
       isCompleted: row.isCompleted,
-      isNext: i === nextIncompleteIndex,
+      isCurrent,
+      isNext,
       distanceToNext: isQuantumTravelRow(row)
         ? quantumStopDistance(row, next)
         : next

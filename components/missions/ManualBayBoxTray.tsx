@@ -1,8 +1,18 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CommodityIcon } from "@/components/missions/CommodityIcon";
+import { CargoBoxSizeIcon } from "@/components/ships/CargoBoxSizeIcon";
+import {
+  ImageLightbox,
+  type ImageLightboxItem,
+} from "@/components/ui/ImageLightbox";
+import { SourceIcon } from "@/components/ui/SourceIcon";
 import { resolveCommodityColorHex } from "@/lib/fixtures/commodityColors";
+import { screenshotUrlFromLogicalPath } from "@/lib/missions/catalogScreenshotUrl";
+import { missionTotalScu } from "@/lib/missions/sessionMissionObjectives";
+import type { SessionMission } from "@/lib/missions/sessionMissions";
 import { SCU_TITLE } from "@/lib/ui/abbrevTitles";
 import {
   cargoBoxOrientations,
@@ -26,6 +36,11 @@ import type {
 
 export type ManualBayBoxTrayProps = {
   groups: ManualBayInventoryMissionGroup[];
+  /** Session contracts — screenshots + box-edit lookup. */
+  missions?: SessionMission[];
+  sessionId?: string | null;
+  /** Open crate-mix / box-types modal for this contract. */
+  onEditMissionBoxes?: (missionId: string) => void;
   onClearBay?: () => void;
   /** Pull one cargo type off the bay back into Cargo (Reset Fill). */
   onResetCommodity?: (
@@ -66,6 +81,250 @@ const TRAY_CELL_PX = 10;
 const TRAY_MIN_SHORT_SIDE_PX = 32;
 /** Pointer travel before a press becomes drag-and-drop. */
 const TRAY_DRAG_THRESHOLD_PX = 10;
+
+function screenshotUrlForSession(
+  logicalPath: string,
+  sessionId: string,
+): string | null {
+  const parts = logicalPath.trim().split("/").filter(Boolean);
+  if (parts.length === 0) return null;
+  if (parts.length === 1) {
+    return screenshotUrlFromLogicalPath(`${sessionId}/${parts[0]}`);
+  }
+  return screenshotUrlFromLogicalPath(logicalPath);
+}
+
+function missionSourceGalleryItems(
+  mission: SessionMission,
+  sessionId: string,
+): ImageLightboxItem[] {
+  const caption = `${mission.title}\n${missionTotalScu(mission)} SCU`;
+  const items: ImageLightboxItem[] = [];
+  for (const logicalPath of mission.screenshots ?? []) {
+    if (!logicalPath.trim()) continue;
+    const url = screenshotUrlForSession(logicalPath, sessionId);
+    if (!url) continue;
+    const filename =
+      logicalPath.split("/").filter(Boolean).at(-1) ?? logicalPath;
+    items.push({
+      src: url,
+      alt: filename,
+      title: filename,
+      caption,
+    });
+  }
+  return items;
+}
+
+/** Fixed 8 SCU glyph — chrome control, not per-mission mix. */
+const TRAY_BOX_TYPES_ICON_SIZE: CargoBoxScu = 8;
+
+function TrayEllipsisIcon() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className="size-2.5"
+      fill="currentColor"
+    >
+      <circle cx="5" cy="12" r="1.75" />
+      <circle cx="12" cy="12" r="1.75" />
+      <circle cx="19" cy="12" r="1.75" />
+    </svg>
+  );
+}
+
+/**
+ * ⋯ menu on a Manual Cargo contract: Source + Box breakdown.
+ */
+function TrayMissionActionsMenu({
+  mission,
+  sessionId,
+  onEditMissionBoxes,
+}: {
+  mission: SessionMission;
+  sessionId: string | null;
+  onEditMissionBoxes?: (missionId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [galleryIndex, setGalleryIndex] = useState(0);
+  const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(
+    null,
+  );
+  const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const galleryItems = useMemo(
+    () =>
+      sessionId ? missionSourceGalleryItems(mission, sessionId) : [],
+    [mission, sessionId],
+  );
+  const canOpenSource = galleryItems.length > 0;
+  const showBoxBreakdown = Boolean(onEditMissionBoxes);
+  const showSource = Boolean(sessionId);
+  const showMenu = showSource || showBoxBreakdown;
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setMenuPos(null);
+      return;
+    }
+    const button = rootRef.current?.querySelector("button");
+    if (!button) return;
+    const place = () => {
+      const rect = button.getBoundingClientRect();
+      setMenuPos({
+        top: rect.bottom + 2,
+        right: window.innerWidth - rect.right,
+      });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target)) return;
+      if (menuRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("mousedown", onPointer);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onPointer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  if (!showMenu) return null;
+
+  const itemClass = [
+    "flex w-full items-center gap-2 px-2.5 py-1.5 text-left font-mono text-[0.55rem] uppercase tracking-[0.1em]",
+    "transition-colors hover:bg-rsi-bg-deep/70",
+    "focus-visible:outline-none focus-visible:bg-rsi-bg-deep/70",
+  ].join(" ");
+  /** Fixed icon column so Source / Box breakdown labels share one left edge. */
+  const itemIconClass =
+    "inline-flex size-3.5 shrink-0 items-center justify-center text-current";
+
+  const menu =
+    open && menuPos && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            ref={menuRef}
+            id={menuId}
+            role="menu"
+            style={{ top: menuPos.top, right: menuPos.right }}
+            className="fixed z-[120] min-w-[9.5rem] overflow-hidden rounded-rsi border border-rsi-border bg-rsi-surface shadow-rsi-panel"
+          >
+            {showSource ? (
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!canOpenSource}
+                title={
+                  canOpenSource
+                    ? galleryItems.length > 1
+                      ? `View ${galleryItems.length} source screenshots`
+                      : "View source screenshot"
+                    : "No source screenshot on file"
+                }
+                className={[
+                  itemClass,
+                  canOpenSource
+                    ? "text-rsi-text-secondary"
+                    : "cursor-not-allowed text-rsi-text-muted opacity-50",
+                ].join(" ")}
+                onClick={() => {
+                  if (!canOpenSource) return;
+                  setOpen(false);
+                  setGalleryIndex(0);
+                  setGalleryOpen(true);
+                }}
+              >
+                <span className={itemIconClass}>
+                  <SourceIcon className="size-3" />
+                </span>
+                Source
+              </button>
+            ) : null}
+            {showBoxBreakdown ? (
+              <button
+                type="button"
+                role="menuitem"
+                className={[itemClass, "text-rsi-text-secondary"].join(" ")}
+                onClick={() => {
+                  setOpen(false);
+                  onEditMissionBoxes?.(mission.id);
+                }}
+              >
+                <span className={itemIconClass}>
+                  <CargoBoxSizeIcon
+                    size={TRAY_BOX_TYPES_ICON_SIZE}
+                    color="currentColor"
+                    className="h-3 w-auto max-w-full"
+                    title="Box breakdown"
+                  />
+                </span>
+                Box breakdown
+              </button>
+            ) : null}
+          </div>,
+          document.body,
+        )
+      : null;
+
+  return (
+    <>
+      <div ref={rootRef} className="relative shrink-0">
+        <button
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={menuId}
+          aria-label={`More actions for ${mission.title}`}
+          title="Contract actions"
+          onClick={(event) => {
+            event.stopPropagation();
+            setOpen((value) => !value);
+          }}
+          className={[
+            "inline-flex size-5 shrink-0 items-center justify-center rounded-[2px]",
+            "text-rsi-text-muted transition-colors hover:bg-rsi-accent-muted/30 hover:text-rsi-text-secondary",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rsi-ring)]",
+            open ? "bg-rsi-accent-muted/30 text-rsi-accent" : "",
+          ].join(" ")}
+        >
+          <TrayEllipsisIcon />
+        </button>
+      </div>
+      {menu}
+      {galleryOpen && galleryItems.length > 0 ? (
+        <ImageLightbox
+          src={galleryItems[galleryIndex]?.src ?? galleryItems[0]!.src}
+          alt={galleryItems[galleryIndex]?.alt}
+          title={galleryItems[galleryIndex]?.title}
+          caption={galleryItems[galleryIndex]?.caption}
+          items={galleryItems}
+          index={galleryIndex}
+          onIndexChange={setGalleryIndex}
+          onClose={() => setGalleryOpen(false)}
+        />
+      ) : null}
+    </>
+  );
+}
 
 export function trayFootprintStyle(
   size: CargoBoxScu,
@@ -345,6 +604,9 @@ export function ManualBayPlacedBoxDragGhost({
  */
 export function ManualBayBoxTray({
   groups,
+  missions = [],
+  sessionId = null,
+  onEditMissionBoxes,
   onClearBay,
   onResetCommodity,
   onResetMission,
@@ -453,7 +715,7 @@ export function ManualBayBoxTray({
                   : "border-rsi-border/60",
               ].join(" ")}
             >
-              <div className="mb-0.5 flex min-w-0 items-stretch overflow-hidden rounded-[2px]">
+              <div className="mb-0.5 flex min-w-0 items-stretch rounded-[2px]">
               <button
                 type="button"
                 disabled={!canMissionFill}
@@ -585,6 +847,20 @@ export function ManualBayBoxTray({
                   </span>
                 ) : null}
               </button>
+              {(() => {
+                const mission =
+                  group.missionId == null
+                    ? undefined
+                    : missions.find((entry) => entry.id === group.missionId);
+                if (!mission) return null;
+                return (
+                  <TrayMissionActionsMenu
+                    mission={mission}
+                    sessionId={sessionId}
+                    onEditMissionBoxes={onEditMissionBoxes}
+                  />
+                );
+              })()}
               {canMissionReset ? (
                 <button
                   type="button"

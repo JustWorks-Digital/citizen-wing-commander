@@ -14,6 +14,10 @@ import { useSessionCargoBayLayoutFullscreen } from "@/hooks/useSessionCargoBayLa
 import { useSessionCargoBayLayoutWidth } from "@/hooks/useSessionCargoBayLayoutWidth";
 import type { HaulingChecklistRow } from "@/lib/missions/sessionChecklist";
 import type { SessionMission } from "@/lib/missions/sessionMissions";
+import type {
+  SessionBoxBreakdownHandler,
+  SessionSaveMissionScuDraftHandler,
+} from "@/lib/missions/stopMissionBoxConfig";
 
 import {
   MAX_CARGO_BAY_LAYOUT_HEIGHT_PX,
@@ -37,6 +41,8 @@ export type SessionCargoLayoutModalProps = {
   shipSlug?: string | null;
   focusedStopId?: string | null;
   sessionId?: string | null;
+  onSelectBoxBreakdown?: SessionBoxBreakdownHandler;
+  onSaveMissionScuDraft?: SessionSaveMissionScuDraftHandler;
   /**
    * Inventory / capacity aside beside the Cargo bays title.
    * Render fn receives On grid SCU + stop transfer lines for the header.
@@ -60,6 +66,8 @@ export function SessionCargoLayoutModal({
   shipSlug = null,
   focusedStopId = null,
   sessionId = null,
+  onSelectBoxBreakdown,
+  onSaveMissionScuDraft,
   headerAside = null,
   onClose,
 }: SessionCargoLayoutModalProps) {
@@ -332,6 +340,8 @@ export function SessionCargoLayoutModal({
             bayLayout={bayLayout}
             onBayLayoutChange={setBayLayout}
             sessionId={sessionId}
+            onSelectBoxBreakdown={onSelectBoxBreakdown}
+            onSaveMissionScuDraft={onSaveMissionScuDraft}
             headerAside={headerAside}
             isFullscreen={isFullscreen}
             layoutResizeRef={layoutResizeRef}

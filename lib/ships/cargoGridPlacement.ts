@@ -979,7 +979,7 @@ function isIdenticalSizeStack(
 
 /**
  * Pick a slot using `cargoGridPlacementRules` scan order + preference scores
- * (flat layers first, smaller-on-larger, full-height toward the back, …).
+ * (flat layers first, stable footprint support, full-height toward the back, …).
  */
 function findSlot(
   bounds: ZoneBounds,

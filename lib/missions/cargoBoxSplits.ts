@@ -13,6 +13,7 @@ import {
   takeBoxesForScu,
   type BoxBreakdownOption,
 } from "@/lib/missions/boxBreakdownOptions";
+import { getCommodityBySlug } from "@/lib/fixtures";
 import type { SessionMission } from "@/lib/missions/sessionMissions";
 import { resolveCommoditySlug } from "@/lib/sessions/resolveRefs";
 import {
@@ -52,12 +53,28 @@ function commoditySlugForLine(commodity: string): string {
   );
 }
 
+/** Fixture title-case name; never show raw `processed-food` slugs in UI. */
+function commodityDisplayNameForLine(nameOrSlug: string): string {
+  const slug = commoditySlugForLine(nameOrSlug);
+  const fromFixture = getCommodityBySlug(slug)?.name;
+  if (fromFixture) return fromFixture;
+  const raw = nameOrSlug.trim();
+  if (!raw || raw === slug || /^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(raw)) {
+    return slug
+      .split("-")
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(" ");
+  }
+  return raw;
+}
+
 function missionCargoLines(
   mission: SessionMission,
 ): Array<{ commoditySlug: string; scu: number; commodity: string }> {
   return mission.cargo
     .map((line) => ({
-      commodity: line.commodity,
+      commodity: commodityDisplayNameForLine(line.commodity),
       commoditySlug: commoditySlugForLine(line.commodity),
       scu: Math.max(0, Math.floor(Number(line.scu) || 0)),
     }))

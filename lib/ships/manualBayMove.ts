@@ -194,30 +194,15 @@ function supportSizesUnder(
 }
 
 /**
- * True when every footprint XY cell has support and each support crate’s SCU
- * is at least the moving crate’s SCU (no overhang; no larger-on-smaller).
- */
-function isCompatibleStackSupport(
-  movingSize: number,
-  supportSizes: ReadonlyArray<number | null>,
-): boolean {
-  if (supportSizes.length === 0) return false;
-  for (const size of supportSizes) {
-    if (size == null || size < movingSize) return false;
-  }
-  return true;
-}
-
-/**
  * Snap Z for a footprint at XY: deck (0) when empty and flat, else onto a
- * full-support stack top. Null when uneven, overhanging, oversized-on-small,
- * colliding, or out of bay height.
+ * full-support stack top. Support may be one crate or several smaller ones
+ * that together cover the footprint XY (composed platform). Null when uneven,
+ * overhanging, colliding, or out of bay height.
  */
 function resolveManualBayStackZ(
   sketch: ShipCargoGridSketch,
   boxes: readonly PlacedCargoBox[],
   footprint: PlacedCargoBox["footprint"],
-  size: number,
   originX: number,
   originY: number,
   ignoreBoxIds: ReadonlySet<string>,
@@ -242,8 +227,9 @@ function resolveManualBayStackZ(
   if (!cellsClear(sketch, boxes, cells, ignoreBoxIds)) return null;
   if (candidateZ === 0) return 0;
 
-  const support = supportSizesUnder(boxes, origin, footprint, ignoreBoxIds);
-  if (!isCompatibleStackSupport(size, support)) return null;
+  if (!hasSolidSupportUnder(boxes, origin, footprint, ignoreBoxIds)) {
+    return null;
+  }
   return candidateZ;
 }
 
@@ -265,14 +251,17 @@ export function resolveManualBayDropZ(
     sketch,
     boxes,
     moving.footprint,
-    moving.size,
     originX,
     originY,
     ignore,
   );
 }
 
-/** True when every footprint XY cell has a solid cell directly underneath. */
+/**
+ * True when every footprint XY cell has a solid cell directly underneath.
+ * Support crate SCU may be smaller than the resting crate when several boxes
+ * compose the same XY platform (e.g. four 1s under a 4 or 8).
+ */
 function hasSolidSupportUnder(
   boxes: readonly PlacedCargoBox[],
   origin: CargoGridCoord,
@@ -596,18 +585,21 @@ export function tryRotateManualBayBox(
     }
   }
 
-  // After rotate, every elevated crate still needs full support (no overhang).
+  // After rotate, every elevated crate still needs full footprint support.
   const proposedBoxes = boxes.map((box) => rotated.get(box.id) ?? box);
   for (const member of column) {
     const pose = rotated.get(member.id) ?? member;
     if (pose.origin.z <= 0) continue;
-    const support = supportSizesUnder(
-      proposedBoxes,
-      pose.origin,
-      pose.footprint,
-      new Set([pose.id]),
-    );
-    if (!isCompatibleStackSupport(pose.size, support)) return null;
+    if (
+      !hasSolidSupportUnder(
+        proposedBoxes,
+        pose.origin,
+        pose.footprint,
+        new Set([pose.id]),
+      )
+    ) {
+      return null;
+    }
   }
 
   return proposedBoxes;
@@ -898,7 +890,6 @@ export function previewManualBayPlacement(
     sketch,
     boxes,
     footprint,
-    spec.size,
     origin.x,
     origin.y,
     new Set(),
@@ -934,7 +925,6 @@ export function tryAddManualBayBox(
     sketch,
     boxes,
     footprint,
-    spec.size,
     origin.x,
     origin.y,
     new Set(),

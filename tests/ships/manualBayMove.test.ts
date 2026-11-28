@@ -366,7 +366,7 @@ describe("tryDropManualBayBox", () => {
     expect(next).toBeNull();
   });
 
-  // Full-support stack: smaller-on-larger OK; larger-on-smaller / overhang rejected.
+  // Full-support stack: composed smaller platforms OK when XY matches; overhang rejected.
   it("stacks a 1 SCU crate on a 4 SCU base", () => {
     const sketch = toySketch();
     const boxes = [boxAt("four", 0, 0, 2, 2), boxAt("one", 4, 0)];
@@ -403,9 +403,9 @@ describe("tryDropManualBayBox", () => {
     });
   });
 
-  it("rejects a larger SCU on smaller support crates", () => {
+  it("stacks a 2 SCU crate on two adjacent 1 SCU supports", () => {
     const sketch = toySketch();
-    // Flat Z1 top from two 1 SCU crates — not enough SCU to hold a 2.
+    // Two 1s at (0,0)+(1,0) form a 2×1 platform matching the 2 SCU footprint.
     const boxes = [
       boxAt("a", 0, 0),
       boxAt("b", 1, 0),
@@ -415,6 +415,86 @@ describe("tryDropManualBayBox", () => {
       sketch,
       boxes,
       "two",
+      { x: 0, y: 0, z: 0 },
+      { dx: 0, dy: 0 },
+    );
+    expect(next).not.toBeNull();
+    expect(next!.find((box) => box.id === "two")?.origin).toEqual({
+      x: 0,
+      y: 0,
+      z: 1,
+    });
+  });
+
+  it("stacks a 4 SCU crate on four 1 SCU boxes in a 2×2", () => {
+    const sketch = toySketch();
+    const boxes = [
+      boxAt("a", 0, 0),
+      boxAt("b", 1, 0),
+      boxAt("c", 0, 1),
+      boxAt("d", 1, 1),
+      boxAt("four", 3, 0, 2, 2),
+    ];
+    const next = tryDropManualBayBox(
+      sketch,
+      boxes,
+      "four",
+      { x: 0, y: 0, z: 0 },
+      { dx: 0, dy: 0 },
+    );
+    expect(next).not.toBeNull();
+    expect(next!.find((box) => box.id === "four")?.origin).toEqual({
+      x: 0,
+      y: 0,
+      z: 1,
+    });
+  });
+
+  it("stacks an 8 SCU crate on four 1 SCU boxes in a 2×2", () => {
+    // 8 is 2×2×2 — need height ≥ 3 so origin z=1 + dz=2 fits.
+    const sketch: ShipCargoGridSketch = {
+      ...toySketch(),
+      heightCells: 3,
+    };
+    const boxes = [
+      boxAt("a", 0, 0),
+      boxAt("b", 1, 0),
+      boxAt("c", 0, 1),
+      boxAt("d", 1, 1),
+      boxAt("eight", 3, 0, 2, 2, 0, 2),
+    ];
+    const next = tryDropManualBayBox(
+      sketch,
+      boxes,
+      "eight",
+      { x: 0, y: 0, z: 0 },
+      { dx: 0, dy: 0 },
+    );
+    expect(next).not.toBeNull();
+    expect(next!.find((box) => box.id === "eight")?.origin).toEqual({
+      x: 0,
+      y: 0,
+      z: 1,
+    });
+  });
+
+  it("rejects a 16 SCU crate on a 2×2 of 1 SCU boxes", () => {
+    // 16 needs 4×2 or 2×4 — four 1s only cover 2×2.
+    const sketch: ShipCargoGridSketch = {
+      ...toySketch(),
+      heightCells: 3,
+    };
+    const boxes = [
+      boxAt("a", 0, 0),
+      boxAt("b", 1, 0),
+      boxAt("c", 0, 1),
+      boxAt("d", 1, 1),
+      boxAt("sixteen", 0, 2, 4, 2, 0, 2),
+    ];
+    const next = tryDropManualBayBox(
+      sketch,
+      boxes,
+      "sixteen",
       { x: 0, y: 0, z: 0 },
       { dx: 0, dy: 0 },
     );
@@ -478,7 +558,7 @@ describe("tryAddManualBayBox", () => {
     expect(preview?.fits).toBe(false);
   });
 
-  it("rejects tray place of a 4 SCU on smaller 1 SCU supports", () => {
+  it("places a 4 SCU from the tray on four 1 SCU boxes in a 2×2", () => {
     const sketch = toySketch();
     const boxes = [
       boxAt("a", 0, 0),
@@ -492,7 +572,9 @@ describe("tryAddManualBayBox", () => {
       { ...traySpec, size: 4 },
       { x: 0, y: 0, z: 0 },
     );
-    expect(next).toBeNull();
+    expect(next).not.toBeNull();
+    const placed = next!.find((box) => box.size === 4);
+    expect(placed?.origin).toEqual({ x: 0, y: 0, z: 1 });
   });
 });
 

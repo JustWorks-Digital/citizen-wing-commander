@@ -1577,6 +1577,8 @@ export function SessionChecklistView({
         focusedStopId={resolvedFocusedStopId}
         sessionId={session.id}
         headerAside={inventoryAside}
+        onSelectBoxBreakdown={applyBoxBreakdown}
+        onSaveMissionScuDraft={applyMissionScuDraft}
         onClose={closeCargoLayout}
       />
 

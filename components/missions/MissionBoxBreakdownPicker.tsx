@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
 } from "react";
 import { createPortal } from "react-dom";
 import { CargoBoxCountIcons } from "@/components/ships/CargoBoxSizeIcon";
@@ -17,8 +18,15 @@ import {
   boxCountsFromBreakdown,
   breakdownKey,
   enumerateBoxBreakdowns,
+  formatBreakdownTitle,
+  matchesBoxTypesFilter,
+  matchesSizeCountFilter,
   type BoxBreakdownOption,
 } from "@/lib/missions/boxBreakdownOptions";
+import {
+  CARGO_BOX_SCU,
+  type CargoBoxScu,
+} from "@/lib/ships/cargoBoxSizes";
 
 export type BoxBreakdownPickerOption = BoxBreakdownOption & {
   /** Value passed to `onSelect` (defaults to `breakdown`). */
@@ -100,7 +108,9 @@ export type MissionBoxBreakdownPickerProps = {
 /**
  * Compact dropdown of box-type options for a session contract.
  * Menu portals to `document.body` so modal overflow cannot clip it.
- * Search filters by number of boxes.
+ * Search filters by total box count; box types (± NOT) and Types count
+ * narrow further. Filter chips/options only list crate sizes ≤ mission
+ * `scuMaxContainerSize` (up to 32 SCU).
  */
 export function MissionBoxBreakdownPicker({
   totalScu,
@@ -111,23 +121,89 @@ export function MissionBoxBreakdownPicker({
   disabled = false,
   options: optionsProp,
   color,
-  label = "Box types",
+  label = "Box Breakdown",
   className,
   optionLimit = 10,
 }: MissionBoxBreakdownPickerProps) {
   const listId = useId();
   const searchId = useId();
+  const boxTypesNotId = useId();
+  const sizeCountSizeId = useId();
+  const sizeCountValueId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  /** Multi-select crate sizes for presence / absence filter. */
+  const [boxTypeSizes, setBoxTypeSizes] = useState<CargoBoxScu[]>([]);
+  /** When true, selected sizes must be absent from the mix. */
+  const [boxTypesNot, setBoxTypesNot] = useState(false);
+  /** Exact count of one crate size (e.g. 8 SCU × 4). */
+  const [sizeCountSize, setSizeCountSize] = useState<CargoBoxScu | null>(null);
+  const [sizeCountValue, setSizeCountValue] = useState("");
   const [menuPosition, setMenuPosition] = useState<MenuPosition | null>(null);
+  const [optionTip, setOptionTip] = useState<{
+    text: string;
+    top: number;
+    left: number;
+  } | null>(null);
 
-  // Full search (not optionLimit) so box-count filter can reach mixes like
-  // 5×4+1 for 21 SCU that sit outside the unfiltered top-N.
-  const enumerated = useMemo(
+  /** Largest crate the mission allows (32 when unset); never above line SCU. */
+  const filterMaxCeiling = useMemo(() => {
+    const fromMission =
+      typeof scuMaxContainerSize === "number" && scuMaxContainerSize > 0
+        ? scuMaxContainerSize
+        : 32;
+    return Math.min(fromMission, Math.max(1, Math.floor(totalScu) || 1));
+  }, [scuMaxContainerSize, totalScu]);
+
+  /** Crate sizes ≤ mission max (and ≤ line SCU) — hides 32 when max is 16, etc. */
+  const filterSizeChoices = useMemo(
+    () => CARGO_BOX_SCU.filter((size) => size <= filterMaxCeiling),
+    [filterMaxCeiling],
+  );
+
+  // Drop filter picks that are no longer offered (mission max / line SCU).
+  useEffect(() => {
+    setBoxTypeSizes((prev) =>
+      prev.filter((size) => filterSizeChoices.includes(size)),
+    );
+    if (sizeCountSize != null && !filterSizeChoices.includes(sizeCountSize)) {
+      setSizeCountSize(null);
+      setSizeCountValue("");
+    }
+  }, [filterSizeChoices, sizeCountSize]);
+
+  /**
+   * Restrict DFS crate set for box-type allow/deny so the search budget is
+   * not spent on sizes the filter would discard (164 SCU + 16+1 allowlist).
+   * Only applied to the menu list — trigger options stay on mission max so a
+   * partial allowlist (e.g. only 16) cannot unmount the open picker.
+   */
+  const enumerateAllowedSizes = useMemo((): CargoBoxScu[] | null => {
+    if (boxTypeSizes.length > 0 && !boxTypesNot) {
+      return boxTypeSizes;
+    }
+    if (boxTypeSizes.length > 0 && boxTypesNot) {
+      const excluded = new Set(boxTypeSizes);
+      return filterSizeChoices.filter((size) => !excluded.has(size));
+    }
+    if (sizeCountSize != null) {
+      return filterSizeChoices.filter((size) => size <= sizeCountSize);
+    }
+    return null;
+  }, [boxTypeSizes, boxTypesNot, filterSizeChoices, sizeCountSize]);
+
+  const enumerateMax =
+    sizeCountSize ??
+    (enumerateAllowedSizes != null && enumerateAllowedSizes.length > 0
+      ? Math.max(...enumerateAllowedSizes)
+      : scuMaxContainerSize);
+
+  // Stable full set for the trigger / selected row (never allowlist-shrunk).
+  const baseEnumerated = useMemo(
     () =>
       optionsProp
         ? null
@@ -138,14 +214,61 @@ export function MissionBoxBreakdownPicker({
           ),
     [optionsProp, totalScu, scuMaxContainerSize],
   );
-  // Enumerated rows are valid picker options (`value` optional).
-  const options: BoxBreakdownPickerOption[] = optionsProp ?? enumerated ?? [];
+
+  // Filter-scoped search when box types / size-count constrain the crate set.
+  const filterEnumerated = useMemo(
+    () =>
+      optionsProp || enumerateAllowedSizes == null
+        ? null
+        : enumerateBoxBreakdowns(
+            totalScu,
+            enumerateMax,
+            BOX_BREAKDOWN_SEARCH_CAP,
+            enumerateAllowedSizes,
+          ),
+    [optionsProp, totalScu, enumerateMax, enumerateAllowedSizes],
+  );
+
+  const options: BoxBreakdownPickerOption[] =
+    optionsProp ?? baseEnumerated ?? [];
+  const listOptions: BoxBreakdownPickerOption[] =
+    optionsProp ?? filterEnumerated ?? baseEnumerated ?? [];
+
+  const sizeCountParsed = useMemo(() => {
+    if (sizeCountSize == null) return null;
+    const trimmed = sizeCountValue.trim();
+    if (!trimmed) return null;
+    const n = Number(trimmed);
+    if (!Number.isFinite(n) || n < 0) return null;
+    return Math.floor(n);
+  }, [sizeCountSize, sizeCountValue]);
+
+  const filtersActive = Boolean(
+    query.trim() ||
+      boxTypeSizes.length > 0 ||
+      (sizeCountSize != null && sizeCountParsed != null),
+  );
 
   const filteredOptions = useMemo(() => {
-    const matched = options.filter((option) =>
-      matchesBoxCountQuery(option.boxCount, query),
-    );
-    if (query.trim()) {
+    const matched = listOptions.filter((option) => {
+      if (!matchesBoxCountQuery(option.boxCount, query)) return false;
+      if (
+        !matchesBoxTypesFilter(option.breakdown, boxTypeSizes, boxTypesNot)
+      ) {
+        return false;
+      }
+      if (
+        !matchesSizeCountFilter(
+          option.breakdown,
+          sizeCountSize,
+          sizeCountParsed,
+        )
+      ) {
+        return false;
+      }
+      return true;
+    });
+    if (filtersActive) {
       return [...matched].sort(
         (a, b) =>
           boxCountQueryRank(a.boxCount, query) -
@@ -155,7 +278,22 @@ export function MissionBoxBreakdownPicker({
     }
     // Unfiltered menu: fewest crates first, capped for the dropdown.
     return matched.slice(0, optionLimit);
-  }, [options, query, optionLimit]);
+  }, [
+    listOptions,
+    query,
+    optionLimit,
+    boxTypeSizes,
+    boxTypesNot,
+    sizeCountSize,
+    sizeCountParsed,
+    filtersActive,
+  ]);
+
+  const toggleBoxTypeSize = (size: CargoBoxScu) => {
+    setBoxTypeSizes((prev) =>
+      prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size],
+    );
+  };
 
   const autoId = useMemo(() => {
     if (autoSelected) return breakdownKey(autoSelected);
@@ -190,7 +328,44 @@ export function MissionBoxBreakdownPicker({
   const closeMenu = () => {
     setOpen(false);
     setQuery("");
+    setBoxTypeSizes([]);
+    setBoxTypesNot(false);
+    setSizeCountSize(null);
+    setSizeCountValue("");
+    setOptionTip(null);
   };
+
+  const showOptionTip = (
+    event: ReactMouseEvent<HTMLElement>,
+    breakdown: ScuBoxSplits,
+  ) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setOptionTip({
+      text: formatBreakdownTitle(breakdown),
+      top: rect.top - 6,
+      left: rect.left + Math.min(rect.width / 2, 120),
+    });
+  };
+
+  const optionTipNode =
+    optionTip && typeof document !== "undefined"
+      ? createPortal(
+          <span
+            role="tooltip"
+            style={{
+              position: "fixed",
+              top: optionTip.top,
+              left: optionTip.left,
+              transform: "translate(-50%, -100%)",
+              zIndex: 100,
+            }}
+            className="pointer-events-none whitespace-nowrap rounded-rsi border border-rsi-border bg-rsi-bg-deep px-2 py-1 font-mono text-[0.65rem] tracking-wide text-rsi-text shadow-rsi-panel"
+          >
+            {optionTip.text}
+          </span>,
+          document.body,
+        )
+      : null;
 
   const updateMenuPosition = () => {
     const trigger = triggerRef.current;
@@ -198,14 +373,14 @@ export function MissionBoxBreakdownPicker({
     const rect = trigger.getBoundingClientRect();
     const gap = 4;
     const viewportPad = 8;
-    const idealHeight = 320;
+    const idealHeight = 380;
     const spaceBelow = window.innerHeight - rect.bottom - viewportPad;
     const spaceAbove = rect.top - viewportPad;
     // Prefer the side with more room (ties open upward for modal layouts).
     const openUp = spaceAbove >= spaceBelow;
     const available = Math.max(0, (openUp ? spaceAbove : spaceBelow) - gap);
     const maxHeight = Math.min(idealHeight, available);
-    const minWidth = Math.max(rect.width, 320);
+    const minWidth = Math.max(rect.width, 360);
     let left = rect.left;
     if (left + minWidth > window.innerWidth - viewportPad) {
       left = Math.min(
@@ -253,7 +428,15 @@ export function MissionBoxBreakdownPicker({
       window.removeEventListener("resize", onReposition);
       window.removeEventListener("scroll", onReposition, true);
     };
-  }, [open, filteredOptions.length, query]);
+  }, [
+    open,
+    filteredOptions.length,
+    query,
+    boxTypeSizes,
+    boxTypesNot,
+    sizeCountSize,
+    sizeCountValue,
+  ]);
 
   useLayoutEffect(() => {
     if (!open || !menuPosition) return;
@@ -335,13 +518,15 @@ export function MissionBoxBreakdownPicker({
               left: menuPosition.left,
               minWidth: menuPosition.minWidth,
               height: menuPosition.maxHeight,
+              // Above Box Breakdown dialog (z-50) so filter chips stay clickable.
               zIndex: 80,
             }}
             className="flex flex-col overflow-hidden rounded-rsi border border-rsi-border bg-rsi-surface shadow-rsi-panel"
+            onMouseDown={(event) => event.stopPropagation()}
           >
-            <div className="shrink-0 border-b border-rsi-border/80 p-2">
+            <div className="shrink-0 space-y-2 border-b border-rsi-border/80 p-2">
               <label htmlFor={searchId} className="sr-only">
-                Search by number of boxes
+                Filter by total box count
               </label>
               <input
                 ref={searchRef}
@@ -349,7 +534,7 @@ export function MissionBoxBreakdownPicker({
                 type="search"
                 inputMode="numeric"
                 value={query}
-                placeholder="Filter by box count…"
+                placeholder="Filter by total box count…"
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && filteredOptions[0]) {
@@ -361,6 +546,96 @@ export function MissionBoxBreakdownPicker({
                 }}
                 className="w-full rounded-rsi border border-rsi-border bg-rsi-bg-deep/60 px-2.5 py-1.5 font-mono text-[0.7rem] text-rsi-text outline-none placeholder:text-rsi-text-muted focus:border-rsi-accent"
               />
+              <div className="grid grid-cols-[5.75rem_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1.5">
+                <span className="font-mono text-[0.45rem] uppercase tracking-[0.12em] text-rsi-text-muted">
+                  Box types
+                </span>
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  {filterSizeChoices.map((size) => {
+                    const isOn = boxTypeSizes.includes(size);
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        aria-pressed={isOn}
+                        onClick={() => toggleBoxTypeSize(size)}
+                        className={[
+                          "rounded-rsi border px-1.5 py-0.5 font-mono text-[0.6rem] tabular-nums transition-colors",
+                          isOn
+                            ? boxTypesNot
+                              ? "border-rsi-danger/60 bg-rsi-danger/15 text-rsi-danger"
+                              : "border-rsi-accent/60 bg-rsi-accent-muted/40 text-rsi-accent"
+                            : "border-rsi-border bg-rsi-bg-deep/60 text-rsi-text-muted hover:border-rsi-border-strong hover:text-rsi-text",
+                        ].join(" ")}
+                      >
+                        {size} SCU
+                      </button>
+                    );
+                  })}
+                  <label
+                    htmlFor={boxTypesNotId}
+                    className="inline-flex cursor-pointer items-center gap-1 font-mono text-[0.6rem] text-rsi-text-muted"
+                  >
+                    <input
+                      id={boxTypesNotId}
+                      type="checkbox"
+                      checked={boxTypesNot}
+                      disabled={boxTypeSizes.length === 0}
+                      onChange={(event) => setBoxTypesNot(event.target.checked)}
+                      className="accent-rsi-accent disabled:opacity-40"
+                    />
+                    NOT
+                  </label>
+                </div>
+                <label
+                  htmlFor={sizeCountSizeId}
+                  className="font-mono text-[0.45rem] uppercase tracking-[0.12em] text-rsi-text-muted"
+                >
+                  Types count
+                </label>
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <select
+                    id={sizeCountSizeId}
+                    value={sizeCountSize ?? ""}
+                    onChange={(event) => {
+                      const raw = event.target.value;
+                      setSizeCountSize(
+                        raw === "" ? null : (Number(raw) as CargoBoxScu),
+                      );
+                      if (raw === "") setSizeCountValue("");
+                    }}
+                    className="rounded-rsi border border-rsi-border bg-rsi-bg-deep/60 px-1.5 py-0.5 font-mono text-[0.6rem] text-rsi-text outline-none focus:border-rsi-accent"
+                  >
+                    <option value="">Size</option>
+                    {filterSizeChoices.map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                  <span
+                    aria-hidden
+                    className="font-mono text-[0.55rem] text-rsi-text-muted"
+                  >
+                    SCU ×
+                  </span>
+                  <label htmlFor={sizeCountValueId} className="sr-only">
+                    Count of that size
+                  </label>
+                  <input
+                    id={sizeCountValueId}
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={1}
+                    disabled={sizeCountSize == null}
+                    value={sizeCountValue}
+                    placeholder="#"
+                    onChange={(event) => setSizeCountValue(event.target.value)}
+                    className="w-12 rounded-rsi border border-rsi-border bg-rsi-bg-deep/60 px-1.5 py-0.5 font-mono text-[0.6rem] tabular-nums text-rsi-text outline-none placeholder:text-rsi-text-muted focus:border-rsi-accent disabled:opacity-40"
+                  />
+                </div>
+              </div>
             </div>
             <ul
               id={listId}
@@ -370,7 +645,7 @@ export function MissionBoxBreakdownPicker({
             >
               {displayOptions.length === 0 ? (
                 <li className="px-2.5 py-2 font-mono text-[0.6rem] text-rsi-text-muted">
-                  No mixes with that box count
+                  No mixes match these filters
                 </li>
               ) : (
                 displayOptions.map((option) => {
@@ -388,7 +663,6 @@ export function MissionBoxBreakdownPicker({
                         role="option"
                         aria-selected={isSelected}
                         disabled={disabled}
-                        title={option.label}
                         onClick={() => {
                           onSelect(value);
                           closeMenu();
@@ -403,7 +677,13 @@ export function MissionBoxBreakdownPicker({
                             : "cursor-pointer",
                         ].join(" ")}
                       >
-                        <span className="shrink-0 whitespace-nowrap font-mono text-sm tabular-nums text-rsi-text-muted">
+                        <span
+                          className="shrink-0 whitespace-nowrap font-mono text-sm tabular-nums text-rsi-text-muted"
+                          onMouseEnter={(event) =>
+                            showOptionTip(event, option.breakdown)
+                          }
+                          onMouseLeave={() => setOptionTip(null)}
+                        >
                           {option.boxCount} boxes
                           {autoId &&
                           (option.id === autoId || valueId === autoId)
@@ -458,7 +738,14 @@ export function MissionBoxBreakdownPicker({
         ].join(" ")}
       >
         <span className="flex items-center justify-start gap-3">
-          <span className="shrink-0 whitespace-nowrap font-mono text-sm tabular-nums text-rsi-text-muted">
+          <span
+            className="shrink-0 whitespace-nowrap font-mono text-sm tabular-nums text-rsi-text-muted"
+            onMouseEnter={(event) => {
+              const breakdown = selected ?? selectedOption?.breakdown;
+              if (breakdown) showOptionTip(event, breakdown);
+            }}
+            onMouseLeave={() => setOptionTip(null)}
+          >
             {triggerBoxCount} boxes
             {autoId && selectedId === autoId && !triggerCorrected
               ? " (A)"
@@ -474,6 +761,7 @@ export function MissionBoxBreakdownPicker({
         <ChevronDownIcon open={open} />
       </button>
       {menu}
+      {optionTipNode}
     </div>
   );
 }

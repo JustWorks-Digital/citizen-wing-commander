@@ -31,6 +31,12 @@ import {
 } from "@/lib/missions/cargoInventory";
 import type { HaulingChecklistRow } from "@/lib/missions/sessionChecklist";
 import type { SessionMission } from "@/lib/missions/sessionMissions";
+import {
+  stopMissionBoxConfigModalProps,
+  type SessionBoxBreakdownHandler,
+  type SessionSaveMissionScuDraftHandler,
+} from "@/lib/missions/stopMissionBoxConfig";
+import { StopMissionBoxConfigModal } from "@/components/missions/StopMissionBoxConfigModal";
 
 import {
   cargoBayModalShellMaxHeightPx,
@@ -128,6 +134,9 @@ export type CargoBayLayoutProps = {
   onBayLayoutChange?: (mode: CargoBayLayoutMode) => void;
   /** Session UUID — scopes browser-local layout height prefs. */
   sessionId?: string | null;
+  /** Open crate-mix modal from Manual Cargo (same as stop pad / contracts). */
+  onSelectBoxBreakdown?: SessionBoxBreakdownHandler;
+  onSaveMissionScuDraft?: SessionSaveMissionScuDraftHandler;
   /**
    * Optional session stats — right of the Cargo bays title.
    * Pass a render fn for On-grid SCU + stop transfer lines.
@@ -159,11 +168,18 @@ export const CargoBayLayout = memo(function CargoBayLayout({
   bayLayout = "aboard",
   onBayLayoutChange,
   sessionId = null,
+  onSelectBoxBreakdown,
+  onSaveMissionScuDraft,
   headerAside = null,
   isFullscreen = false,
   layoutResizeRef,
   className,
 }: CargoBayLayoutProps) {
+  const [boxEditMissionId, setBoxEditMissionId] = useState<string | null>(null);
+  const boxEditMission =
+    boxEditMissionId == null
+      ? null
+      : (missions.find((mission) => mission.id === boxEditMissionId) ?? null);
   const sketch = useMemo(
     () => getCargoGridSketchBySlug(shipSlug),
     [shipSlug],
@@ -2046,6 +2062,22 @@ export const CargoBayLayout = memo(function CargoBayLayout({
                       {manualInventoryGroups.length > 0 ? (
                         <ManualBayBoxTray
                           groups={manualInventoryGroups}
+                          missions={missions}
+                          sessionId={sessionId}
+                          onEditMissionBoxes={
+                            onSelectBoxBreakdown
+                              ? (missionId) => {
+                                  if (
+                                    !missions.some(
+                                      (mission) => mission.id === missionId,
+                                    )
+                                  ) {
+                                    return;
+                                  }
+                                  setBoxEditMissionId(missionId);
+                                }
+                              : undefined
+                          }
                           onClearBay={clearBayToTray}
                           onResetCommodity={resetCommodityToTray}
                           onResetMission={resetMissionToTray}
@@ -2349,6 +2381,18 @@ export const CargoBayLayout = memo(function CargoBayLayout({
           </p>
         </div>
       )}
+      {boxEditMission && onSelectBoxBreakdown ? (
+        <StopMissionBoxConfigModal
+          {...stopMissionBoxConfigModalProps({
+            mission: boxEditMission,
+            rows,
+            sessionId,
+            onClose: () => setBoxEditMissionId(null),
+            onSelectBoxBreakdown,
+            onSaveMissionScuDraft,
+          })}
+        />
+      ) : null}
     </div>
   );
 });

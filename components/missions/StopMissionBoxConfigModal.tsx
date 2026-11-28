@@ -208,7 +208,7 @@ export function StopMissionBoxConfigModal({
       className="fixed inset-0 z-50 flex items-stretch justify-center bg-rsi-bg-deep/80 px-3 pt-14 pb-3 backdrop-blur-sm sm:items-center sm:px-4 sm:pt-14 sm:pb-4"
       role="dialog"
       aria-modal="true"
-      aria-label={`Box types for ${mission.title}`}
+      aria-label={`Box breakdown for ${mission.title}`}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -218,7 +218,7 @@ export function StopMissionBoxConfigModal({
         <div className="flex max-h-full w-full flex-col overflow-hidden border-rsi-border bg-rsi-surface shadow-rsi-panel sm:rounded-rsi sm:border">
         <header className="shrink-0 border-b border-rsi-divider px-4 py-3 sm:px-6 sm:py-4">
           <p className="font-mono text-[0.65rem] uppercase tracking-[0.2em] text-rsi-accent">
-            Box types
+            Box Breakdown
           </p>
           <div className="mt-0.5 flex min-w-0 items-center gap-2">
             <h2 className="min-w-0 truncate text-base font-semibold tracking-wide text-rsi-text sm:text-lg">

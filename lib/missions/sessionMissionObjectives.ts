@@ -1,4 +1,4 @@
-import { getLocationBySlug } from "@/lib/fixtures";
+import { getCommodityBySlug, getLocationBySlug } from "@/lib/fixtures";
 import {
   auecFromRewards,
   formatAuecAmount,
@@ -132,20 +132,36 @@ function commodityDisplayName(
   mission: SessionMission,
   commoditySlug: string,
 ): string {
+  const fromFixture = getCommodityBySlug(commoditySlug)?.name;
+  if (fromFixture) return fromFixture;
   for (const line of mission.cargo) {
     const slug =
       resolveCommoditySlug(line.commodity) ??
       line.commodity.trim().toLowerCase();
-    if (slug === commoditySlug) return line.commodity;
+    if (slug === commoditySlug) {
+      const raw = line.commodity.trim();
+      if (raw && raw !== slug && !/^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(raw)) {
+        return raw;
+      }
+    }
   }
   for (const split of mission.scuSplits ?? []) {
     const slug =
       split.commoditySlug ||
       resolveCommoditySlug(split.commodityName) ||
       split.commodityName.trim().toLowerCase();
-    if (slug === commoditySlug) return split.commodityName;
+    if (slug === commoditySlug) {
+      const raw = split.commodityName.trim();
+      if (raw && raw !== slug && !/^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(raw)) {
+        return raw;
+      }
+    }
   }
-  return commoditySlug;
+  return commoditySlug
+    .split("-")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
 }
 
 function rowCargoForRole(

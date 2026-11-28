@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { CargoBoxScu } from "@/lib/ships/cargoBoxSizes";
 import { cargoBoxOrientations } from "@/lib/ships/cargoBoxSizes";
 
@@ -114,6 +118,109 @@ export type CargoBoxCountIconsProps = {
   className?: string;
 };
 
+type CargoBoxCountIconChipProps = {
+  size: CargoBoxScu;
+  count: number;
+  color?: string;
+};
+
+/**
+ * One crate-size chip with a visible hover tooltip (`16 SCU × 3`).
+ * Native `title` is unreliable in the app shell — match CommodityIcon.
+ * Portals the tip so scroll/overflow parents cannot clip it.
+ */
+function CargoBoxCountIconChip({
+  size,
+  count,
+  color,
+}: CargoBoxCountIconChipProps) {
+  const tooltipId = useId();
+  const chipRef = useRef<HTMLSpanElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [tipPos, setTipPos] = useState<{ top: number; left: number } | null>(
+    null,
+  );
+  const showTimer = useRef<number | null>(null);
+  const hideTimer = useRef<number | null>(null);
+  const label = `${size} SCU × ${count}`;
+
+  useEffect(() => {
+    return () => {
+      if (showTimer.current != null) window.clearTimeout(showTimer.current);
+      if (hideTimer.current != null) window.clearTimeout(hideTimer.current);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!isOpen || !chipRef.current) {
+      setTipPos(null);
+      return;
+    }
+    const rect = chipRef.current.getBoundingClientRect();
+    setTipPos({
+      top: rect.top - 6,
+      left: rect.left + rect.width / 2,
+    });
+  }, [isOpen]);
+
+  const clearTimers = () => {
+    if (showTimer.current != null) {
+      window.clearTimeout(showTimer.current);
+      showTimer.current = null;
+    }
+    if (hideTimer.current != null) {
+      window.clearTimeout(hideTimer.current);
+      hideTimer.current = null;
+    }
+  };
+
+  const openSoon = () => {
+    clearTimers();
+    showTimer.current = window.setTimeout(() => setIsOpen(true), 200);
+  };
+
+  const closeSoon = () => {
+    clearTimers();
+    hideTimer.current = window.setTimeout(() => setIsOpen(false), 80);
+  };
+
+  const tip =
+    isOpen && tipPos && typeof document !== "undefined"
+      ? createPortal(
+          <span
+            id={tooltipId}
+            role="tooltip"
+            style={{
+              position: "fixed",
+              top: tipPos.top,
+              left: tipPos.left,
+              transform: "translate(-50%, -100%)",
+              zIndex: 100,
+            }}
+            className="pointer-events-none whitespace-nowrap rounded-rsi border border-rsi-border bg-rsi-bg-deep px-2 py-1 font-mono text-[0.65rem] tracking-wide text-rsi-text shadow-rsi-panel"
+          >
+            {label}
+          </span>,
+          document.body,
+        )
+      : null;
+
+  return (
+    <span
+      ref={chipRef}
+      className="relative inline-flex items-center gap-0.5 font-mono text-[0.65rem] tabular-nums text-rsi-text-muted"
+      onMouseEnter={openSoon}
+      onMouseLeave={closeSoon}
+      onFocus={openSoon}
+      onBlur={closeSoon}
+    >
+      <CargoBoxSizeIcon size={size} color={color} title={label} />
+      <span aria-describedby={isOpen ? tooltipId : undefined}>{count}</span>
+      {tip}
+    </span>
+  );
+}
+
 /** Compact `icon×count` groups for each crate size present. */
 export function CargoBoxCountIcons({
   boxCounts,
@@ -142,14 +249,12 @@ export function CargoBoxCountIcons({
         .join(" ")}
     >
       {entries.map(({ size, count }) => (
-        <span
+        <CargoBoxCountIconChip
           key={size}
-          className="inline-flex items-center gap-0.5 font-mono text-[0.65rem] tabular-nums text-rsi-text-muted"
-          title={`${count}×${size} SCU`}
-        >
-          <CargoBoxSizeIcon size={size} color={color} />
-          <span>{count}</span>
-        </span>
+          size={size}
+          count={count}
+          color={color}
+        />
       ))}
     </span>
   );

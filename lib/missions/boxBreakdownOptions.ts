@@ -89,6 +89,67 @@ export function formatBreakdownLabel(breakdown: ScuBoxSplits): string {
   return parts.length > 0 ? parts.join(" + ") : "empty";
 }
 
+/** Hover title with explicit SCU units (`16 SCU × 10 + 1 SCU × 4`). */
+export function formatBreakdownTitle(breakdown: ScuBoxSplits): string {
+  const parts = boxCountsFromBreakdown(breakdown).map(
+    ({ size, count }) => `${size} SCU × ${count}`,
+  );
+  return parts.length > 0 ? parts.join(" + ") : "empty";
+}
+
+/** Largest crate size present in a mix (0 when empty). */
+export function largestBoxSizeInBreakdown(
+  breakdown: ScuBoxSplits,
+): CargoBoxScu | 0 {
+  const counts = boxCountsFromBreakdown(breakdown);
+  return counts[0]?.size ?? 0;
+}
+
+/** How many crates of `size` are in the mix. */
+export function countOfSizeInBreakdown(
+  breakdown: ScuBoxSplits,
+  size: CargoBoxScu,
+): number {
+  const entry = boxCountsFromBreakdown(breakdown).find(
+    (row) => row.size === size,
+  );
+  return entry?.count ?? 0;
+}
+
+/**
+ * True when the mix has exactly `count` crates of `size`.
+ * Pass null size or non-finite count to skip.
+ */
+export function matchesSizeCountFilter(
+  breakdown: ScuBoxSplits,
+  size: CargoBoxScu | null | undefined,
+  count: number | null | undefined,
+): boolean {
+  if (size == null || count == null || !Number.isFinite(count)) return true;
+  const want = Math.max(0, Math.floor(count));
+  return countOfSizeInBreakdown(breakdown, size) === want;
+}
+
+/**
+ * Multi-select box-type filter.
+ * Empty `sizes` skips.
+ * Without `negate` (allowlist): every crate in the mix must be a selected
+ * size — unselected sizes (e.g. 8/4/2 when only 16+1 are picked) hide the mix.
+ * With `negate` (denylist): none of the selected sizes may appear.
+ */
+export function matchesBoxTypesFilter(
+  breakdown: ScuBoxSplits,
+  sizes: readonly CargoBoxScu[] | null | undefined,
+  negate = false,
+): boolean {
+  if (sizes == null || sizes.length === 0) return true;
+  if (negate) {
+    return sizes.every((size) => countOfSizeInBreakdown(breakdown, size) === 0);
+  }
+  const allowed = new Set(sizes);
+  return boxCountsFromBreakdown(breakdown).every((row) => allowed.has(row.size));
+}
+
 /**
  * Safety cap on coin-change combinations (powers-of-two crate sizes stay
  * modest; still bound worst-case SCU totals).
@@ -111,6 +172,8 @@ export function enumerateBoxBreakdowns(
   scu: number,
   scuMaxContainerSize?: number | null,
   limit = 10,
+  /** When set, DFS only uses these crate sizes (allowlist / denylist remainder). */
+  allowedSizes?: readonly CargoBoxScu[] | null,
 ): BoxBreakdownOption[] {
   const total = Math.max(0, Math.floor(scu));
   if (total === 0) return [];
@@ -123,7 +186,16 @@ export function enumerateBoxBreakdowns(
         )
       : DEFAULT_MAX_CARGO_BOX_SCU;
 
-  const sizes = CARGO_BOX_SCU.filter((size) => size <= maxAllowed);
+  const allowedSet =
+    allowedSizes != null && allowedSizes.length > 0
+      ? new Set(allowedSizes)
+      : null;
+  const sizes = CARGO_BOX_SCU.filter((size) =>
+    allowedSet
+      ? allowedSet.has(size)
+      : size <= maxAllowed,
+  );
+  if (sizes.length === 0) return [];
   const found: ScuBoxSplits[] = [];
   const searchTarget = BOX_BREAKDOWN_SEARCH_CAP;
   const returnLimit = Math.max(1, Math.floor(limit));
@@ -163,8 +235,16 @@ export function enumerateBoxBreakdowns(
   });
 
   const capped = found.slice(0, returnLimit);
-  // Ensure greedy default is present even if beyond the cap.
-  if (!capped.some((row) => breakdownKey(row) === defaultKey)) {
+  // Ensure greedy default is present even if beyond the cap (and allowed).
+  const defaultAllowed =
+    !allowedSet ||
+    boxCountsFromBreakdown(defaultBreakdown).every((row) =>
+      allowedSet.has(row.size),
+    );
+  if (
+    defaultAllowed &&
+    !capped.some((row) => breakdownKey(row) === defaultKey)
+  ) {
     capped.unshift(defaultBreakdown);
   }
 

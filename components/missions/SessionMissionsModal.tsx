@@ -508,10 +508,10 @@ function MissionBoxesButton({
       disabled={isCompleted}
       title={
         isCompleted
-          ? "Box types locked on completed contracts"
-          : "Edit box types"
+          ? "Box breakdown locked on completed contracts"
+          : "Edit box breakdown"
       }
-      aria-label={`Edit box types for ${mission.title}`}
+      aria-label={`Edit box breakdown for ${mission.title}`}
       onClick={(event) => {
         event.stopPropagation();
         onEditBoxTypes(mission.id);

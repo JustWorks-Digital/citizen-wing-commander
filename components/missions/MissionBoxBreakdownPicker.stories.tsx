@@ -11,7 +11,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Compact box-mix picker. Marks auto-selected vs user-corrected (`scuBoxSplitsAutoSelected`). Enumerated and override options share `BoxBreakdownPickerOption` (optional `value`).",
+          "Compact box-mix picker. Marks auto-selected vs user-corrected (`scuBoxSplitsAutoSelected`). Open menu: filter by total box count, max crate size, and exact size×count (e.g. 4×8). Enumerated and override options share `BoxBreakdownPickerOption` (optional `value`).",
       },
     },
   },

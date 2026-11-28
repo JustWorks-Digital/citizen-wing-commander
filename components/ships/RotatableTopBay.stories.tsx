@@ -9,7 +9,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Square-rotates 2D bay content (90° snaps) and swaps the layout box on quarter turns.",
+          "Square-rotates 2D bay content (90° snaps) and swaps the layout box on quarter turns. Outer size updates in the same layout frame so 2D wheel zoom can stay under the cursor.",
       },
     },
   },

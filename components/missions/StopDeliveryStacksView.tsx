@@ -737,7 +737,7 @@ export function StopDeliveryStacksView({
                         ? "Pick up"
                         : "Drop off"}{" "}
                     · {box.commodityName} · {box.size} SCU
-                    {canEditBox ? " · Click to edit box types" : ""}
+                    {canEditBox ? " · Click to edit box breakdown" : ""}
                   </title>
                   <polygon points={faces.west} fill={colors.west} />
                   <polygon points={faces.south} fill={colors.south} />
@@ -816,7 +816,7 @@ export function StopDeliveryStacksView({
                   ? `${label.scu} ${SCU_TITLE} pick up · ${label.commodityName}`
                   : `${label.scu} ${SCU_TITLE} drop off · ${label.commodityName}`;
               const editHints = [
-                canEditBoxes ? "Click to edit box types" : null,
+                canEditBoxes ? "Click to edit box breakdown" : null,
                 canEditStopScu
                   ? `Double-click SCU to edit — remaining ${roleVerb} rebalance; 0 removes`
                   : null,
