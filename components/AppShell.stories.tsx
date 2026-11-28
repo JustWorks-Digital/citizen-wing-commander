@@ -6,6 +6,12 @@ const meta = {
   component: AppShell,
   parameters: {
     layout: "fullscreen",
+    docs: {
+      description: {
+        component:
+          "App chrome with Citizen Commander wordmark logo (`/brand/site-logo.png`) and primary nav — no separate title text.",
+      },
+    },
   },
 } satisfies Meta<typeof AppShell>;
 

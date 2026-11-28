@@ -58,16 +58,16 @@ export function DoneCheckbox({
         isPending
           ? "cursor-wait border-rsi-accent/50 bg-rsi-bg-deep/40 text-rsi-accent"
           : isCompleted
-            ? "border-rsi-success/50 bg-rsi-success-muted text-rsi-success"
+            ? "cursor-pointer border-rsi-success/50 bg-rsi-success-muted text-rsi-success"
             : isActive
               ? [
-                  "border-rsi-text-secondary/70 bg-rsi-bg-deep/40 text-rsi-text-secondary",
+                  "cursor-pointer border-rsi-text-secondary/70 bg-rsi-bg-deep/40 text-rsi-text-secondary",
                   "hover:border-rsi-text hover:text-rsi-text",
                   // Shared hover with next-stop chevron trail (`group/done`).
                   "group-hover/done:border-rsi-text group-hover/done:text-rsi-text",
                 ].join(" ")
               : [
-                  "border-rsi-border bg-rsi-bg-deep/40 text-rsi-text-muted/50",
+                  "cursor-pointer border-rsi-border bg-rsi-bg-deep/40 text-rsi-text-muted/50",
                   "hover:border-rsi-border-strong hover:text-rsi-text",
                   "group-hover/done:border-rsi-border-strong group-hover/done:text-rsi-text",
                 ].join(" "),

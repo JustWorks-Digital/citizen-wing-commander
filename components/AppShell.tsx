@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { appPaths } from "@/lib/appPaths";
 
@@ -9,6 +10,9 @@ export type AppShellProps = {
   /** Highlights the active primary nav item. */
   activeNav?: AppShellNav;
 };
+
+/** Full wordmark emblem (`public/brand/site-logo.png`) — replaces header title text. */
+export const SITE_LOGO_SRC = "/brand/site-logo.png";
 
 const navLinkClass = (active: boolean) =>
   [
@@ -24,15 +28,21 @@ export function AppShell({ children, activeNav }: AppShellProps) {
   return (
     <div className="flex flex-1 flex-col">
       <header className="border-b border-rsi-border/80 bg-rsi-bg-deep/70 px-4 py-3 backdrop-blur sm:px-6 sm:py-4">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="font-mono text-[0.65rem] uppercase tracking-[0.28em] text-rsi-accent">
-              JustWorks Digital
-            </p>
-            <h1 className="text-lg font-semibold tracking-[0.04em] text-rsi-text sm:text-2xl">
-              Citizen Commander
-            </h1>
-          </div>
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Link
+            href={appPaths.sessions}
+            className="inline-flex min-w-0 items-center rounded-rsi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--rsi-ring)]"
+          >
+            <Image
+              src={SITE_LOGO_SRC}
+              alt="Citizen Commander"
+              width={788}
+              height={636}
+              priority
+              unoptimized
+              className="h-[4.5rem] w-auto max-w-[min(100%,11rem)] object-contain object-left sm:h-24 sm:max-w-[14rem]"
+            />
+          </Link>
           <nav
             aria-label="Primary"
             className="flex flex-wrap items-center gap-1"

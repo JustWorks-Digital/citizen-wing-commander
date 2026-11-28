@@ -116,7 +116,7 @@ export function RouteChecklistMenu({
             className="absolute top-full right-0 z-50 mt-1.5 w-52 rounded-rsi border border-rsi-border bg-rsi-surface px-2.5 py-2 shadow-rsi-panel"
           >
             {overflowStats ? (
-              <div className="mb-2 border-b border-rsi-divider px-1.5 pb-2 sm:hidden">
+              <div className="mb-2 border-b border-rsi-divider px-1.5 pb-2 md:hidden">
                 {overflowStats}
               </div>
             ) : null}

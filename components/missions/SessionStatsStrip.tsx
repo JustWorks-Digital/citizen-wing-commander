@@ -304,7 +304,7 @@ export type SessionRouteProgressStatsProps = {
    */
   isSaving?: boolean;
   /**
-   * Focused stop Done — sits in the TRIP strip (left of TRIP spine).
+   * Focused stop Done — checkbox on the Transfer cell (right of SCU).
    * Omit `onToggleStopDone` to hide.
    */
   stopDoneLocation?: string | null;
@@ -337,7 +337,7 @@ function formatToolbarAuec(amount: number): string {
 }
 
 /**
- * aUEC for the ⋯ menu on small phones (hidden from the strip below `sm`).
+ * aUEC for the ⋯ menu on viewports below `md` (768px) — strip hides totals there.
  * Distance lives in the Stops rail.
  */
 export function RouteTripOverflowStats({
@@ -395,7 +395,7 @@ function StopTransferFlowArrow({ inbound }: { inbound: boolean }) {
 }
 
 /**
- * Cargo strip left (Cargo | Aboard/capacity | Peak | Stop in/out);
+ * Cargo strip left (Cargo | Aboard/capacity | Peak | Transfer + stop Done);
  * Progress strip right (TRIP | Contracts as completed + aUEC | Time).
  * Time stays in the strip. Distance lives in the Stops rail.
  */
@@ -434,6 +434,10 @@ export function SessionRouteProgressStats({
     totalCapacity > 0 && peakScu > totalCapacity;
   const showStopTransfer =
     stopPickupScu != null || stopDeliveryScu != null;
+  const showStopDone =
+    Boolean(onToggleStopDone) &&
+    stopDoneLocation != null &&
+    stopDoneStep != null;
   const stopPickup = Math.max(0, Math.floor(stopPickupScu ?? 0));
   const stopDelivery = Math.max(0, Math.floor(stopDeliveryScu ?? 0));
   const bayAria = showStopTransfer
@@ -447,42 +451,94 @@ export function SessionRouteProgressStats({
       SCU
     </span>
   );
-  const stopTransferBody = showStopTransfer ? (
-    <>
-      <StatLabel title={`This stop: ${stopPickup} ${SCU_TITLE} onto ship, ${stopDelivery} ${SCU_TITLE} off ship`}>
-        Transfer
-      </StatLabel>
-      <div className="mt-0.5 flex items-center gap-0.5">
-        <div className="flex flex-col justify-center gap-px">
-          <p
-            className={[
-              "flex items-center gap-0.5 font-mono text-[0.5rem] leading-none tabular-nums tracking-wide sm:text-[0.55rem]",
-              stopPickup > 0 ? "text-rsi-accent" : "text-rsi-text-muted",
-            ].join(" ")}
-          >
-            <StopTransferFlowArrow inbound />
-            <span>{stopPickup}</span>
-          </p>
-          <p
-            className={[
-              "flex items-center gap-0.5 font-mono text-[0.5rem] leading-none tabular-nums tracking-wide sm:text-[0.55rem]",
-              stopDelivery > 0 ? "text-rsi-gold" : "text-rsi-text-muted",
-            ].join(" ")}
-          >
-            <StopTransferFlowArrow inbound={false} />
-            <span>{stopDelivery}</span>
-          </p>
+  const transferTitle = showStopDone
+    ? `This stop (${stopDoneLocation}): ${stopPickup} ${SCU_TITLE} onto ship, ${stopDelivery} ${SCU_TITLE} off ship`
+    : `This stop: ${stopPickup} ${SCU_TITLE} onto ship, ${stopDelivery} ${SCU_TITLE} off ship`;
+  const stopTransferBody =
+    showStopTransfer || showStopDone ? (
+      <>
+        <StatLabel title={transferTitle}>Transfer</StatLabel>
+        <div className="mt-0.5 flex items-center gap-1.5">
+          {showStopTransfer ? (
+            <div className="flex items-center gap-0.5">
+              <div className="flex flex-col justify-center gap-px">
+                <p
+                  className={[
+                    "flex items-center gap-0.5 font-mono text-[0.5rem] leading-none tabular-nums tracking-wide sm:text-[0.55rem]",
+                    // Zero matches Contracts total (`text-rsi-text-secondary`).
+                    stopPickup > 0
+                      ? "text-rsi-accent"
+                      : "text-rsi-text-secondary",
+                  ].join(" ")}
+                >
+                  <StopTransferFlowArrow inbound />
+                  <span>{stopPickup}</span>
+                </p>
+                <p
+                  className={[
+                    "flex items-center gap-0.5 font-mono text-[0.5rem] leading-none tabular-nums tracking-wide sm:text-[0.55rem]",
+                    stopDelivery > 0
+                      ? "text-rsi-gold"
+                      : "text-rsi-text-secondary",
+                  ].join(" ")}
+                >
+                  <StopTransferFlowArrow inbound={false} />
+                  <span>{stopDelivery}</span>
+                </p>
+              </div>
+              {scuUnit}
+            </div>
+          ) : null}
+          {showStopDone ? (
+            <span className="group/done inline-flex items-center gap-1 pl-1.5">
+              <DoneCheckbox
+                location={stopDoneLocation!}
+                step={stopDoneStep!}
+                isCompleted={stopIsCompleted}
+                isActive={!stopIsCompleted}
+                isPending={stopIsPending}
+                micro
+                onToggle={onToggleStopDone!}
+              />
+              <button
+                type="button"
+                disabled={stopIsPending}
+                tabIndex={-1}
+                aria-hidden
+                title={
+                  stopIsPending
+                    ? "Updating stop…"
+                    : stopIsCompleted
+                      ? `Mark stop open: ${stopDoneLocation}`
+                      : `In progress — mark stop done: ${stopDoneLocation}`
+                }
+                onClick={() => {
+                  if (stopIsPending) return;
+                  onToggleStopDone?.();
+                }}
+                className={[
+                  "font-mono text-[0.5rem] uppercase leading-none tracking-[0.1em] sm:text-[0.55rem]",
+                  stopIsPending
+                    ? "cursor-wait text-rsi-accent"
+                    : stopIsCompleted
+                      ? "cursor-pointer text-rsi-success"
+                      : "cursor-pointer text-rsi-text-secondary group-hover/done:text-rsi-text",
+                ].join(" ")}
+              >
+                {stopIsPending ? "…" : stopIsCompleted ? "Done" : "In prog."}
+              </button>
+            </span>
+          ) : null}
         </div>
-        {scuUnit}
-      </div>
-    </>
-  ) : null;
+      </>
+    ) : null;
+  const stripValueSize = "!text-[0.65rem] sm:!text-[0.8rem]";
   const aboardCapacityBody = (
     <>
       <StatLabel title={`SCU currently aboard / ship capacity (${SCU_TITLE})`}>
         Aboard
       </StatLabel>
-      <StatValue>
+      <StatValue className={stripValueSize}>
         <Fraction
           current={onboardScu}
           total={capacityLabel}
@@ -495,7 +551,7 @@ export function SessionRouteProgressStats({
   const peakBody = (
     <>
       <StatLabel title="Highest SCU aboard during this trip">Peak</StatLabel>
-      <StatValue>
+      <StatValue className={stripValueSize}>
         <span className={isPeakOverCapacity ? "text-rsi-warn" : undefined}>
           {peakScu}
         </span>
@@ -513,7 +569,9 @@ export function SessionRouteProgressStats({
     <>
       <StatLabel title={contractsAuecTitle}>Contracts</StatLabel>
       <div className="mt-0.5 flex items-center sm:mt-1">
-        <StatValue className="!mt-0 pr-2.5 sm:pr-3">
+        <StatValue
+          className={showAuec ? "!mt-0 md:pr-3" : "!mt-0"}
+        >
           <Fraction
             current={missionsCompleted}
             total={missionCount}
@@ -522,7 +580,7 @@ export function SessionRouteProgressStats({
         </StatValue>
         {showAuec ? (
           <StatValue
-            className="!mt-0 flex items-baseline border-l border-rsi-border pl-2.5 sm:pl-3"
+            className={`!mt-0 hidden items-baseline border-l border-rsi-border pl-2.5 md:flex md:pl-3 ${stripValueSize}`}
           >
             <Fraction
               current={formatToolbarAuec(auecEarned)}
@@ -609,50 +667,6 @@ export function SessionRouteProgressStats({
           aria-label="Progress — contracts, payout and time"
         >
           <StripSpine label="TRIP" title="Trip" />
-          {onToggleStopDone && stopDoneLocation != null && stopDoneStep != null ? (
-            <div
-              role="presentation"
-              className={[
-                interactiveCellClass,
-                "shrink-0 !min-w-0 cursor-pointer !px-2 !py-1 sm:!min-w-0 sm:!px-2.5 sm:!py-1.5",
-                stopIsPending ? "cursor-wait" : "",
-              ].join(" ")}
-              title={
-                stopIsPending
-                  ? "Updating stop…"
-                  : `Mark stop done: ${stopDoneLocation}`
-              }
-              onClick={() => {
-                if (stopIsPending) return;
-                onToggleStopDone();
-              }}
-            >
-              <StatLabel>Stop</StatLabel>
-              <div className="mt-0.5 flex items-center gap-1 sm:mt-1">
-                <DoneCheckbox
-                  location={stopDoneLocation}
-                  step={stopDoneStep}
-                  isCompleted={stopIsCompleted}
-                  isActive={!stopIsCompleted}
-                  isPending={stopIsPending}
-                  micro
-                  onToggle={onToggleStopDone}
-                />
-                <p
-                  className={[
-                    "font-mono text-[0.6rem] leading-none tracking-wide sm:text-[0.65rem]",
-                    stopIsPending
-                      ? "text-rsi-accent"
-                      : stopIsCompleted
-                        ? "text-rsi-success"
-                        : "text-rsi-text-secondary",
-                  ].join(" ")}
-                >
-                  {stopIsPending ? "…" : stopIsCompleted ? "Done" : "Open"}
-                </p>
-              </div>
-            </div>
-          ) : null}
           <button
             type="button"
             onClick={onMissionsClick}
@@ -674,7 +688,7 @@ export function SessionRouteProgressStats({
               aria-label="Trip time"
             >
               <StatLabel>Time</StatLabel>
-              <StatValue>{elapsed}</StatValue>
+              <StatValue className={stripValueSize}>{elapsed}</StatValue>
             </div>
           ) : null}
         </div>

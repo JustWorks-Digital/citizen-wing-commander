@@ -23,12 +23,14 @@ export default function SponsorPage() {
 
       <div className="relative z-10 grid w-[min(1680px,94vw)] grid-cols-1 items-center gap-8 py-10 md:grid-cols-[minmax(280px,0.9fr)_minmax(0,1.35fr)] md:gap-12 lg:h-[min(920px,92vh)] lg:py-0">
         <section className="flex max-w-md flex-col gap-4 motion-safe:animate-[sponsor-rise_0.9s_cubic-bezier(0.22,1,0.36,1)_both]">
-          <p className="font-mono text-[0.7rem] uppercase tracking-[0.28em] text-rsi-accent">
-            JustWorks Digital
-          </p>
-          <h1 className="text-balance text-[clamp(2rem,3.4vw,3.15rem)] font-bold leading-[1.05] tracking-[0.04em] text-rsi-text">
-            Citizen Wing Commander
-          </h1>
+          {/* eslint-disable-next-line @next/next/no-img-element -- static brand mark */}
+          <img
+            src="/brand/site-logo.png"
+            alt="Citizen Commander"
+            width={480}
+            height={320}
+            className="h-auto w-full max-w-[22rem] object-contain"
+          />
           <p className="border-l-2 border-rsi-accent pl-3.5 font-mono text-[clamp(0.95rem,1.5vw,1.2rem)] font-medium uppercase tracking-[0.22em] text-rsi-text motion-safe:animate-[sponsor-rise_1s_0.12s_cubic-bezier(0.22,1,0.36,1)_both]">
             Now entering into beta
           </p>

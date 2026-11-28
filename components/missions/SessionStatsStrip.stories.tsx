@@ -13,7 +13,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Split trip telemetry: Contracts/Source (trip header), route toolbar as two strips — Cargo left (Cargo | Aboard as aboard/capacity SCU | Peak | focused-stop ↑pickup / ↓drop-off), TRIP right (Stop Open/Done | Contracts with completed count and aUEC | Time). Saving… sits left of TRIP. Distance lives in the Stops rail / mobile Stops section.",
+          "Split trip telemetry: Contracts/Source (trip header), route toolbar as two strips — Cargo left (Cargo | Aboard | Peak | Transfer ↑/↓ SCU with stop Done checkbox), TRIP right (Contracts + aUEC | Time). Saving… sits left of TRIP. Distance lives in the Stops rail / mobile Stops section.",
       },
     },
   },
