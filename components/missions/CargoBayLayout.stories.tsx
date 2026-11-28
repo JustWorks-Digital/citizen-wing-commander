@@ -17,7 +17,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "Trip cargo layout: Packing + Planned / Aboard sit just above the packing panel; All / {Stop} is at the top of the Legend panel. Planned is read-only; Aboard is the live bay Manual writes. Packing Cargo headers use a ⋯ menu (Source + Box breakdown). Packing updates Planned; rearranges after progress update Aboard only. Header can show stop transfer SCU, On grid, and bay load. Standalone Storybook keeps a bottom height handle; the trip modal uses a corner resize for width+height.",
+          "Trip cargo layout: Packing + Planned / Aboard sit just above the packing panel; All / {Stop} is at the top of the Legend panel. 2D / Split / 3D tabs sit above the Layers pad (z-index). Planned is read-only; Aboard is the live bay Manual writes. Packing Cargo headers use a ⋯ menu (Source + Box breakdown). Packing updates Planned; rearranges after progress update Aboard only. Header can show stop transfer SCU, On grid, and bay load. Standalone Storybook keeps a bottom height handle; the trip modal uses a corner resize for width+height.",
       },
     },
   },

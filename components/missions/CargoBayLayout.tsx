@@ -2179,7 +2179,7 @@ export const CargoBayLayout = memo(function CargoBayLayout({
               style={{ height: panelHeightPx }}
             >
               {showViewTabs ? (
-                <div className="pointer-events-none absolute top-0 left-1/2 z-20 -translate-x-1/2 -translate-y-1/2">
+                <div className="pointer-events-none absolute top-0 left-1/2 z-30 -translate-x-1/2 -translate-y-1/2">
                   <div className="pointer-events-auto">{viewTabList}</div>
                 </div>
               ) : null}

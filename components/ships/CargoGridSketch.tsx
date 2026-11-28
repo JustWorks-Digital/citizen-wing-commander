@@ -171,10 +171,8 @@ function ScrollZoomIcon({ scrollZoomOff }: { scrollZoomOff: boolean }) {
   return (
     <svg
       viewBox="0 0 16 16"
-      width="14"
-      height="14"
       aria-hidden
-      className="block shrink-0"
+      className="block size-2.5 shrink-0 sm:size-3"
     >
       {/* Up / down chevrons = scroll */}
       <path
@@ -222,7 +220,7 @@ function CargoGridZoomControls({
   ariaLabel?: string;
 }) {
   const buttonClass =
-    "inline-flex size-5 items-center justify-center border border-rsi-border bg-rsi-bg-deep/70 font-mono text-[0.6rem] text-rsi-text-secondary transition-colors hover:border-rsi-border-strong hover:text-rsi-text disabled:cursor-default disabled:opacity-40 sm:size-7 sm:text-[0.7rem]";
+    "inline-flex size-4 items-center justify-center border border-rsi-border bg-rsi-bg-deep/70 font-mono text-[0.55rem] text-rsi-text-secondary transition-colors hover:border-rsi-border-strong hover:text-rsi-text disabled:cursor-default disabled:opacity-40 sm:size-6 sm:text-[0.65rem]";
   return (
     <div
       className="inline-flex overflow-hidden rounded-rsi border border-rsi-border"
@@ -248,7 +246,7 @@ function CargoGridZoomControls({
         onClick={onReset}
         title="Fit full bay in view (2D & 3D) · double-click to set"
         aria-label="Fit full bay in view"
-        className={`${buttonClass} min-w-[2.25rem] border-0 border-r border-rsi-border px-1 text-[0.5rem] tabular-nums sm:min-w-[2.75rem] sm:px-1.5 sm:text-[0.6rem]`}
+        className={`${buttonClass} min-w-[2rem] border-0 border-r border-rsi-border px-0.5 text-[0.45rem] tabular-nums sm:min-w-[2.5rem] sm:px-1 sm:text-[0.55rem]`}
       />
       <button
         type="button"
